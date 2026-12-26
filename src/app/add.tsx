@@ -60,7 +60,7 @@ function Confirm({ result, target }: { result: AlbumSearchResult; target: 'colle
           const tracks = await getTracks(existing.id);
           if (cancelled) return;
           setDraft({
-            ...base, existingAlbumId: existing.id, title: existing.title, artist: existing.artist, year: existing.year, coverUrl: existing.cover_url,
+            ...base, existingAlbumId: existing.id, discogsMasterId: existing.discogs_master_id, title: existing.title, artist: existing.artist, year: existing.year, coverUrl: existing.cover_url,
             tracks: tracks.map((t) => ({ disc: t.disc, position: t.position, title: t.title, length_ms: t.length_ms, recording_mbid: t.recording_mbid })),
           });
           return;

@@ -7,6 +7,8 @@
  */
 import type { PostgrestError } from '@supabase/supabase-js';
 
+import type { Pressing } from '@/domain/discogs';
+
 import { supabase } from './supabase';
 
 // ------------------------------------------------------------------ types
@@ -14,7 +16,7 @@ export interface Profile { id: string; display_name: string }
 export interface Group { id: string; name: string; join_code: string }
 export interface Album {
   id: string; mbid: string | null; title: string; artist: string; year: number | null;
-  cover_url: string | null; genres: string[]; is_manual: boolean;
+  cover_url: string | null; genres: string[]; is_manual: boolean; discogs_master_id: number | null;
 }
 export interface Track {
   id: string; album_id: string; disc: number; position: number; title: string;
@@ -24,6 +26,9 @@ export interface CollectionItem {
   copy_id: string; owner_id: string; owner_name: string; album_id: string; title: string; artist: string;
   year: number | null; cover_url: string | null; pressing_note: string | null; added_at: string;
   loan_id: string | null; lent_to: string | null; lent_to_name: string | null; lent_at: string | null;
+  /** Pressing details from Discogs, when the owner picked one. */
+  discogs_release_id: number | null; label: string | null; catalog_number: string | null;
+  pressing_year: number | null; pressing_country: string | null; format_details: string | null;
 }
 export interface OwnedAlbum {
   owner_id: string; album_id: string; mbid: string | null; title: string; artist: string;
@@ -84,6 +89,7 @@ const FRIENDLY: Record<string, string> = {
   too_many_attempts: 'Too many wrong codes. Wait 15 minutes and try again.',
   pressing_note_required: 'You already have this album. Say which pressing the new copy is.',
   album_not_found: 'That album is no longer in Crate.',
+  invalid_pressing: 'Those pressing details could not be saved.',
   rating_on_tenth_step: 'Ratings go in steps of 0.1.',
 };
 
@@ -140,7 +146,7 @@ export const leaveGroup = async () => ok(await db().rpc('leave_group'));
 
 // ----------------------------------------------------------------- catalog
 // Who added an album is not readable by the app, so the columns are named.
-const ALBUM_COLUMNS = 'id,mbid,title,artist,year,cover_url,genres,is_manual';
+const ALBUM_COLUMNS = 'id,mbid,title,artist,year,cover_url,genres,is_manual,discogs_master_id';
 
 export const getAlbum = async (id: string) =>
   unwrap<Album | null>(await db().from('albums').select(ALBUM_COLUMNS).eq('id', id).maybeSingle());
@@ -178,9 +184,20 @@ export const listCopiesOfAlbum = async (albumId: string) =>
 export const listOwnedAlbums = async (ownerId: string) =>
   unwrap<OwnedAlbum[]>(await db().from('owned_albums').select('*').eq('owner_id', ownerId));
 
-/** Adds a copy. Another copy of an album you already have needs a pressing note. */
-export const addCopy = async (albumId: string, pressingNote: string | null) =>
-  ok(await db().rpc('add_copy', { p_album: albumId, p_note: pressingNote?.trim() || null }));
+const pressingPayload = (p: Pressing | null) =>
+  p && { release_id: p.releaseId, label: p.label, catalog_number: p.catalogNumber, year: p.year, country: p.country, format: p.format };
+
+/** Adds a copy. Another copy of an album you already have needs a pressing note or a picked pressing. */
+export const addCopy = async (albumId: string, pressingNote: string | null, pressing: Pressing | null = null) =>
+  ok(await db().rpc('add_copy', { p_album: albumId, p_note: pressingNote?.trim() || null, p_pressing: pressingPayload(pressing) }));
+
+/** Sets, changes or clears (null) which pressing one of my copies is. */
+export const setCopyPressing = async (copyId: string, pressing: Pressing | null) =>
+  ok(await db().rpc('set_copy_pressing', { p_copy: copyId, p_pressing: pressingPayload(pressing) }));
+
+/** Remembers an album's Discogs master so the next lookup is instant. Only the first one sticks. */
+export const setAlbumDiscogsMaster = async (albumId: string, masterId: number) =>
+  ok(await db().rpc('set_album_discogs_master', { p_album: albumId, p_master: masterId }));
 
 /** Soft delete: the record leaves the collection but ratings and listens stay. */
 export const removeCopy = async (copyId: string) =>

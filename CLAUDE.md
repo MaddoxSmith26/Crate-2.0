@@ -71,3 +71,7 @@ These come from the product brief. Enforce them in the database (Row Level Secur
 | 2026-12-25 | A gift claim marked bought never expires; it ends when the wisher adds the record or the claimer cancels | "Expires after one month if nothing happens": buying it is something happening |
 | 2026-12-25 | Visual direction: bottle-green bin, paper divider cards, price-sticker yellow, scores on round stickers, Archivo and Archivo Narrow | Taken from the record shop itself so covers carry the colour and the app does not look like a generic dark dashboard |
 | 2026-12-25 | Password reset is detected from the URL at start-up, not from the auth event | The Supabase client consumes the link before any screen is listening |
+| 2026-12-26 | Discogs is added for pressing details only; MusicBrainz stays the source for albums, tracks and lengths | Discogs is strongest on the physical record and patchy on track lengths, which now playing and ratings depend on |
+| 2026-12-26 | Crate reaches Discogs through the link MusicBrainz holds, or a pasted Discogs link; the token is optional and only adds search by name | Those calls need no account, so the app never requires a secret that would be public in a web build |
+| 2026-12-26 | Pressing details live on the copy; picking a pressing satisfies the "say which pressing" rule for a second copy | A pressing is a fact about one physical record, not about the album |
+| 2026-12-26 | Discogs images are not used | Covers already come from the Cover Art Archive with no key |

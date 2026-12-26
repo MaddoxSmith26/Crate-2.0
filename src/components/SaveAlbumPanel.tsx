@@ -10,14 +10,16 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { checkDuplicate, type DuplicateCheck } from '@/domain/duplicates';
+import type { Pressing } from '@/domain/discogs';
 import { albumKey } from '@/domain/normalize';
 import { formatDuration, totalLengthMs } from '@/domain/nowPlaying';
-import { addCopy, addToWishlist, listOwnedAlbums, upsertAlbum, type NewTrack } from '@/lib/api';
+import { addCopy, addToWishlist, listOwnedAlbums, setAlbumDiscogsMaster, upsertAlbum, type NewTrack } from '@/lib/api';
 import { useUserId } from '@/lib/auth';
 import { useAction, useLoad } from '@/lib/useLoad';
 import { colors, spacing } from '@/theme/tokens';
 
 import { Cover } from './Cover';
+import { PressingPicker } from './PressingPicker';
 import { Button, Card, ErrorNote, Field, Loading, SectionTitle, styles as s } from './ui';
 
 export interface AlbumDraft {
@@ -31,12 +33,16 @@ export interface AlbumDraft {
   tracks: NewTrack[];
   /** Fetched just before saving, so a slow genre lookup never blocks the preview. */
   loadGenres?: () => Promise<string[]>;
+  /** The album's Discogs master, when Crate already knows it. */
+  discogsMasterId?: number | null;
 }
 
 export function SaveAlbumPanel({ draft, target }: { draft: AlbumDraft; target: 'collection' | 'wishlist' }) {
   const userId = useUserId();
   const router = useRouter();
   const [note, setNote] = useState('');
+  const [pressing, setPressing] = useState<Pressing | null>(null);
+  const [foundMaster, setFoundMaster] = useState<number | null>(null);
   const [anotherPressing, setAnotherPressing] = useState(false);
   const [treatAsDifferent, setTreatAsDifferent] = useState(false);
   const { busy, error, run } = useAction();
@@ -68,7 +74,11 @@ export function SaveAlbumPanel({ draft, target }: { draft: AlbumDraft; target: '
     run(async () => {
       const albumId = await ensureAlbum();
       if (target === 'wishlist') await addToWishlist(albumId);
-      else await addCopy(albumId, note);
+      else {
+        await addCopy(albumId, note, pressing);
+        // Remember the Discogs master for the next person. Not worth failing the save over.
+        if (foundMaster && !draft.discogsMasterId) await setAlbumDiscogsMaster(albumId, foundMaster).catch(() => undefined);
+      }
       router.replace(target === 'wishlist' ? '/wishlist' : `/album/${albumId}`);
     });
 
@@ -144,8 +154,14 @@ export function SaveAlbumPanel({ draft, target }: { draft: AlbumDraft; target: '
             {check.kind === 'previously_owned' ? (
               <Text style={[s.body, { marginBottom: spacing.sm }]}>You owned this before. Adding it again brings back your ratings and listens.</Text>
             ) : null}
+            <PressingPicker
+              album={{ mbid: draft.mbid, artist: draft.artist, title: draft.title, knownMasterId: draft.discogsMasterId ?? null }}
+              value={pressing}
+              onChange={setPressing}
+              onMasterFound={setFoundMaster}
+            />
             <Field
-              label={check.kind === 'owned' ? 'Which pressing is this one?' : 'Pressing note (optional)'}
+              label={check.kind === 'owned' && !pressing ? 'Which pressing is this one?' : 'Pressing note (optional)'}
               value={note}
               onChangeText={setNote}
               placeholder="e.g. 1977 original, 2011 reissue, blue vinyl"
@@ -157,7 +173,7 @@ export function SaveAlbumPanel({ draft, target }: { draft: AlbumDraft; target: '
               kind="primary"
               onPress={save}
               busy={busy}
-              disabled={check.kind === 'owned' && note.trim().length === 0}
+              disabled={check.kind === 'owned' && note.trim().length === 0 && !pressing}
             />
           </View>
         )}

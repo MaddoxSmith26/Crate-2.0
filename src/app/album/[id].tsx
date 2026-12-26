@@ -8,13 +8,15 @@ import { Pressable, Text, View } from 'react-native';
 
 import { Cover } from '@/components/Cover';
 import { ScoreSticker } from '@/components/ScoreSticker';
+import { PressingPicker } from '@/components/PressingPicker';
 import { RatingPicker } from '@/components/RatingPicker';
 import { Button, Card, Empty, ErrorNote, Field, Loading, PageHeader, Pill, Screen, SectionTitle, styles as s } from '@/components/ui';
+import type { Pressing } from '@/domain/discogs';
 import { parseDateInput, todayInput } from '@/domain/manualEntry';
 import { formatDuration, totalLengthMs } from '@/domain/nowPlaying';
 import { albumProgress, formatAlbumRating, formatTrackRating, type TrackMark } from '@/domain/ratings';
 import {
-  addCopy, addToWishlist, clearMark, getAlbum, getTracks, listCopiesOfAlbum, listListens, listLoans, listMarks,
+  addCopy, addToWishlist, clearMark, setAlbumDiscogsMaster, setCopyPressing, type CollectionItem, getAlbum, getTracks, listCopiesOfAlbum, listListens, listLoans, listMarks,
   listProfiles, listScoresForAlbum, listWishlist, logListen, removeCopy, requestLoan, returnLoan, saveMark, startListening,
 } from '@/lib/api';
 import { useUserId } from '@/lib/auth';
@@ -34,6 +36,8 @@ export default function AlbumPage() {
   const [openTrack, setOpenTrack] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const [pressingNote, setPressingNote] = useState<string | null>(null);
+  const [secondPressing, setSecondPressing] = useState<Pressing | null>(null);
+  const [pressingFor, setPressingFor] = useState<string | null>(null);
   const [listenDate, setListenDate] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const { busy, error, run } = useAction();
@@ -81,6 +85,15 @@ export default function AlbumPage() {
       await reload();
       if (done) setNotice(done);
     });
+
+  const pickerAlbum = { mbid: album.mbid, artist: album.artist, title: album.title, knownMasterId: album.discogs_master_id };
+  const rememberMaster = (masterId: number) => {
+    if (!album.discogs_master_id) setAlbumDiscogsMaster(id, masterId).catch(() => undefined);
+  };
+  const pressingOf = (copy: CollectionItem): Pressing | null =>
+    copy.discogs_release_id
+      ? { releaseId: copy.discogs_release_id, label: copy.label, catalogNumber: copy.catalog_number, year: copy.pressing_year, country: copy.pressing_country, format: copy.format_details }
+      : null;
 
   const setRating = (trackId: string, rating: number) => act(() => saveMark(me, trackId, rating, false));
   const setInterlude = (trackId: string, on: boolean) => act(() => (on ? saveMark(me, trackId, null, true) : clearMark(me, trackId)));
@@ -227,9 +240,11 @@ export default function AlbumPage() {
             </View>
           ) : (
             myCopies.map((copy) => (
-              <View key={copy.copy_id} style={s.listRow}>
+              <View key={copy.copy_id}>
+              <View style={s.listRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={[s.body, copy.lent_to ? { color: colors.textMuted } : null]}>{copy.pressing_note || 'My copy'}</Text>
+                  {copy.format_details ? <Text style={s.muted}>{copy.format_details}</Text> : null}
                   <Text style={copy.lent_to ? { color: colors.accent, fontSize: 13, fontFamily: font.regular } : s.faint}>
                     {copy.lent_to ? `Lent to ${copy.lent_to_name}` : `Added ${new Date(copy.added_at).toLocaleDateString()}`}
                   </Text>
@@ -242,8 +257,27 @@ export default function AlbumPage() {
                     <Button label="Keep" small onPress={() => setConfirmRemove(null)} />
                   </View>
                 ) : (
-                  <Button label="Remove" small kind="ghost" onPress={() => setConfirmRemove(copy.copy_id)} />
+                  <View style={s.row}>
+                    <Button
+                      label={copy.discogs_release_id ? 'Pressing' : 'Set pressing'}
+                      small
+                      kind="ghost"
+                      onPress={() => setPressingFor(pressingFor === copy.copy_id ? null : copy.copy_id)}
+                    />
+                    <Button label="Remove" small kind="ghost" onPress={() => setConfirmRemove(copy.copy_id)} />
+                  </View>
                 )}
+              </View>
+              {pressingFor === copy.copy_id ? (
+                <View style={{ marginTop: spacing.sm }}>
+                  <PressingPicker
+                    album={pickerAlbum}
+                    value={pressingOf(copy)}
+                    onChange={(next) => void act(() => setCopyPressing(copy.copy_id, next), next ? 'Pressing saved.' : 'Pressing cleared.')}
+                    onMasterFound={rememberMaster}
+                  />
+                </View>
+              ) : null}
               </View>
             ))
           )}
@@ -252,9 +286,10 @@ export default function AlbumPage() {
               <Button label="I have another pressing" small kind="ghost" onPress={() => setPressingNote('')} style={{ alignSelf: 'flex-start', marginTop: spacing.xs }} />
             ) : (
               <Card style={{ marginTop: spacing.sm }}>
-                <Field label="Which pressing is this one?" value={pressingNote} onChangeText={setPressingNote} placeholder="e.g. 2011 reissue, blue vinyl" maxLength={120} autoCapitalize="sentences" />
+                <PressingPicker album={pickerAlbum} value={secondPressing} onChange={setSecondPressing} onMasterFound={rememberMaster} />
+                <Field label={secondPressing ? 'Pressing note (optional)' : 'Which pressing is this one?'} value={pressingNote} onChangeText={setPressingNote} placeholder="e.g. 2011 reissue, blue vinyl" maxLength={120} autoCapitalize="sentences" />
                 <View style={s.row}>
-                  <Button label="Add second copy" kind="primary" small disabled={pressingNote.trim().length === 0} onPress={() => act(() => addCopy(id, pressingNote), 'Second copy added.').then(() => setPressingNote(null))} />
+                  <Button label="Add second copy" kind="primary" small disabled={pressingNote.trim().length === 0 && !secondPressing} onPress={() => act(() => addCopy(id, pressingNote, secondPressing), 'Second copy added.').then(() => { setPressingNote(null); setSecondPressing(null); })} />
                   <Button label="Cancel" small onPress={() => setPressingNote(null)} />
                 </View>
               </Card>
@@ -269,7 +304,7 @@ export default function AlbumPage() {
                 return (
                   <View key={copy.copy_id} style={s.listRow}>
                     <View style={{ flex: 1 }}>
-                      <Text style={s.body}>{copy.owner_name}'s copy{copy.pressing_note ? ` · ${copy.pressing_note}` : ''}</Text>
+                      <Text style={s.body}>{copy.owner_name}'s copy{copy.pressing_note ? `, ${copy.pressing_note}` : ''}</Text>
                       {copy.lent_to ? <Text style={{ color: colors.accent, fontSize: 13, fontFamily: font.regular }}>With {copy.lent_to === me ? 'you' : copy.lent_to_name}</Text> : null}
                     </View>
                     {copy.lent_to ? null : asked ? (

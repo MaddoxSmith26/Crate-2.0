@@ -11,6 +11,7 @@ Pricing, collection value, and resale are not part of Crate.
 | Accounts | Each person signs up with their own email and password, and can reset a forgotten password by email |
 | Adding records | Search by artist and album, pick the right result (Original album, Live, Deluxe, Compilation), preview exactly what will be saved, or enter an album by hand |
 | Duplicates | "The Dark Side of the Moon" and "Dark Side of the Moon" are caught as the same album. A second copy is only added as another pressing |
+| Pressings | Pick your exact pressing from Discogs when adding a copy or later, or paste a Discogs link. Label, catalogue number, year, country and format are saved on the copy |
 | Collection | A grid of covers, an album page with tracklist and ratings, soft removal that keeps history |
 | Ratings | 1.0 to 10.0 in 0.1 steps per track, personal interludes, In progress and Complete |
 | Ranking | Complete albums, best first. Albums rated while borrowed stay after the record goes back |
@@ -27,6 +28,7 @@ Pricing, collection value, and resale are not part of Crate.
 - **Supabase (auth and Postgres).** The "who can see what" rules live in the database as Row Level Security policies, so they hold even if the app has a bug. Schema changes are versioned SQL migrations.
 - **MusicBrainz** for search, release year, tracklists, genres and credits. It is free, needs no key, and its "release group" matches Crate's idea of an album: one work, however many pressings.
 - **Cover Art Archive** for covers. It is free, needs no key, and uses the same MusicBrainz IDs.
+- **Discogs** for the physical record: which pressing a copy is, with its label, catalogue number, year, country and format. MusicBrainz defines the album, Discogs describes the copy. No account is needed for most albums (see below).
 - **Wikipedia** for song background, with a link to the article.
 - **Vitest and PGlite** for tests. PGlite is a real Postgres that runs inside the test process, so the database rules are tested for real.
 
@@ -71,6 +73,16 @@ In the dashboard under Authentication, in URL Configuration, set **Site URL** to
 ```bash
 npm run web
 ```
+
+## Discogs (optional token)
+
+Pressing details work with no Discogs account in two ways: Crate follows the Discogs link that MusicBrainz holds for most albums, and you can always paste a Discogs release link.
+
+A token only adds one thing: searching Discogs by name when an album has no link. To use one, create a free account at discogs.com, open Settings, then Developers, choose "Generate new token", and paste it into `EXPO_PUBLIC_DISCOGS_TOKEN` in `.env`.
+
+**Use a token only when running Crate on your own computer.** Values starting with `EXPO_PUBLIC_` are built into the app, so anyone who can open a hosted copy can read them, and a Discogs personal token acts as your Discogs account. Leave it empty for a hosted build.
+
+Covers still come from the Cover Art Archive. Discogs images are not used.
 
 ## Commands
 
@@ -128,6 +140,7 @@ tools/
 | `0005` | Listens and now playing |
 | `0006` | Exactly which tables, columns and actions the app may use |
 | `0007` | Safe leaving and removing of members, group admin, new join codes, a limit on wrong codes, catalog privacy |
+| `0009` | Pressing details on copies, and an album's Discogs master |
 | `0008` | Ratings refused off the 0.1 step, pressing note for a second copy, one listen per Play, bought gift claims |
 
 `supabase/setup.sql` is all of them in one file. After changing a migration run `npm run db:bundle`; a test fails if it is out of date.

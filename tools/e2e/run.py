@@ -44,6 +44,15 @@ def tracks(n):
     return {"media": [{"position": 1, "format": "12\" Vinyl", "tracks": [
         {"id": f"t{i}", "number": f"A{i+1}", "position": i + 1, "title": names[i], "length": 163000 + i * 1000, "recording": {"id": f"rec-{i}", "length": 163000}} for i in range(n)]}]}
 GENRES = {"genres": [{"name": "soft rock", "count": 11}, {"name": "pop rock", "count": 10}]}
+MB_LINKS = {"relations": [{"type": "discogs", "url": {"resource": "https://www.discogs.com/master/24047"}}]}
+DISCOGS_VERSIONS = {"pagination": {"pages": 1}, "versions": [
+    {"id": 9001, "label": "Warner Bros. Records", "country": "US", "major_formats": ["Vinyl"], "format": "LP, Album", "catno": "BSK 3010", "released": "1977"},
+    {"id": 9002, "label": "Warner Bros. Records", "country": "UK", "major_formats": ["Vinyl"], "format": "LP, Album", "catno": "K 56344", "released": "1977"},
+    {"id": 9003, "label": "Reprise Records", "country": "US", "major_formats": ["Vinyl"], "format": "LP, Album, Reissue, 180g", "catno": "517787-1", "released": "2011"},
+    {"id": 9004, "label": "Warner Bros. Records", "country": "Europe", "major_formats": ["CD"], "format": "Album", "catno": "7599-27313-2", "released": "1990"},
+]}
+DISCOGS_RELEASE = {"id": 9003, "year": 2011, "country": "US", "master_id": 24047, "labels": [{"name": "Reprise Records", "catno": "517787-1"}],
+                   "formats": [{"name": "Vinyl", "descriptions": ["LP", "Album", "Reissue"], "text": "180g"}]}
 CREDITS = {"relations": [
     {"type": "producer", "target-type": "artist", "attributes": [], "artist": {"name": "Ken Caillat"}},
     {"type": "instrument", "target-type": "artist", "attributes": ["drums (drum set)"], "artist": {"name": "Mick Fleetwood"}},
@@ -58,11 +67,18 @@ def mock_network(context):
         elif "/release?release-group" in url: body = EDITIONS
         elif "/release/rel-deluxe" in url: body = tracks(4)
         elif "/release/" in url: body = tracks(3)
+        elif "/release-group/" in url and "url-rels" in url: body = MB_LINKS
         elif "/release-group/" in url: body = GENRES
         elif "/recording/" in url: body = CREDITS
         else: return route.fulfill(status=404, body="{}")
         route.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps(body))
     context.route("**/musicbrainz.org/**", mb)
+    def discogs(route):
+        url = route.request.url
+        body = DISCOGS_VERSIONS if "/versions" in url else DISCOGS_RELEASE if "/releases/9003" in url else None
+        if body is None: return route.fulfill(status=404, body="{}")
+        route.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps(body))
+    context.route("**/api.discogs.com/**", discogs)
     context.route("**/coverartarchive.org/**", lambda r: r.fulfill(status=404, body=""))
     context.route("**/en.wikipedia.org/**", lambda r: r.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps(WIKI)))
 
@@ -141,8 +157,12 @@ def main():
         sees(m, "1977 · 3 tracks"); step(m, "confirm-before-saving")
         btn(m, "2013 · XE · CD · 4 tracks · deluxe edition").click(); sees(m, "Silver Springs")   # edition switch
         btn(m, "1977 · US · 12\" Vinyl · 3 tracks").click(); m.wait_for_timeout(1500); gone(m, "Silver Springs")
+        btn(m, "Find my pressing on Discogs").click(); sees(m, "4 pressings on Discogs", 15000); sees(m, "Warner Bros. Records, K 56344, 1977, UK")
+        m.get_by_label("Narrow it down").fill("1977 us"); gone(m, "K 56344"); gone(m, "Reprise Records"); step(m, "pressing-picker")
+        m.get_by_role("button", name=re.compile("^Warner Bros. Records, BSK 3010, 1977, US")).click()
+        sees(m, "Change pressing"); sees(m, "Vinyl, LP, Album")
         btn(m, "Add to my collection").click()
-        sees(m, "Tracks and my ratings", 15000); sees(m, "Not rated yet"); step(m, "album-page-unrated")
+        sees(m, "Tracks and my ratings", 15000); sees(m, "Not rated yet"); sees(m, "Warner Bros. Records, BSK 3010, 1977, US"); step(m, "album-page-unrated")
 
         # ---- ratings: in progress -> complete, with an interlude
         rate(m, "Second Hand News", 9, 5)
@@ -228,6 +248,18 @@ def main():
         sees(m, "Stevie Nicks", 15000); sees(m, "Mick Fleetwood: drums"); sees(m, "is a song by Fleetwood Mac"); sees(m, "Crate does not show or store lyrics"); step(m, "song-details")
         m.go_back(); btn(m, "Remove").click(); btn(m, "Yes, remove").click(); sees(m, "Your ratings and listens are kept"); sees(m, "8.75"); step(m, "removed-keeps-history")
         m.goto(f"{APP}/collection"); sees(m, "2 albums"); m.goto(f"{APP}/ranking"); sees(m, "8.75")
+
+        # ---- a second copy, identified by a pasted Discogs link
+        m.goto(f"{APP}/collection"); m.get_by_role("link", name=re.compile("^The Dark Side of the Moon by Pink Floyd")).first.click()
+        btn(m, "I have another pressing").click(); expect(btn(m, "Add second copy")).to_be_disabled()
+        btn(m, "Find my pressing on Discogs").click(); sees(m, "entered by hand", 15000)
+        m.get_by_label("Or paste a Discogs link").fill("not a link"); btn(m, "Use this link").click(); sees(m, "does not look like a Discogs link")
+        m.get_by_label("Or paste a Discogs link").fill("https://www.discogs.com/release/9003-Some-Album"); btn(m, "Use this link").click()
+        sees(m, "Reprise Records, 517787-1, 2011, US", 15000); btn(m, "Add second copy").click(); sees(m, "Second copy added")
+        sees(m, "Vinyl, LP, Album, Reissue, 180g"); step(m, "second-copy-from-discogs")
+        m.goto(f"{APP}/collection"); sees(m, "x2")
+        m.get_by_role("link", name=re.compile("^The Dark Side of the Moon by Pink Floyd")).first.click()
+        btn(m, "Pressing").click(); btn(m, "Clear").click(); sees(m, "Pressing cleared"); gone(m, "Vinyl, LP, Album, Reissue, 180g")
 
         # ---- now-playing strip on other tabs
         m.goto(f"{APP}/collection"); m.get_by_role("link", name=re.compile("^The Dark Side of the Moon by Pink Floyd")).first.click()

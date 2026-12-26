@@ -49,7 +49,7 @@ Expo inlines these at start-up, so restart the dev server after editing `.env`. 
 
 1. Create a new project at supabase.com.
 2. In the project's API settings, copy the **Project URL** into `EXPO_PUBLIC_SUPABASE_URL` and the **anon** (publishable) key into `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
-3. In the SQL Editor, paste all of `supabase/setup.sql` and run it once. It is every migration (`0001` to `0008`) joined in order. (`supabase db push` with the Supabase CLI does the same from the numbered files.)
+3. In the SQL Editor, paste all of `supabase/setup.sql` and run it once. It is every migration (`0001` to `0009`) joined in order. (`supabase db push` with the Supabase CLI does the same from the numbered files.)
 4. Under Authentication, in the Email provider settings, turn off "Confirm email" so family accounts work immediately. If you leave it on, new users must click the emailed link before signing in, and the link's redirect goes to the project's Site URL, which you would also need to set.
 5. Under Authentication, in URL Configuration, set Site URL to where the app runs (`http://localhost:8081` in development) and add it to Redirect URLs, so password reset links come back to the app.
 6. Start it: `npm run web`.
@@ -60,7 +60,7 @@ Expo inlines these at start-up, so restart the dev server after editing `.env`. 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 166 tests: 104 for logic modules in `src/domain/`, 62 database tests in `tests/db/` |
+| `npm test` | 188 tests: 121 for logic modules in `src/domain/`, 67 database tests in `tests/db/` |
 | `npm run typecheck` | TypeScript, strict |
 | `npm run build:web` | Static web build into `dist/` |
 | `python3 tools/e2e/run.py` | Browser walk-through as two people (setup below) |
@@ -86,11 +86,12 @@ It replaces MusicBrainz, the Cover Art Archive and Wikipedia with canned respons
 | Backend | Supabase: email and password auth, Postgres | Access rules live in the database as Row Level Security, so they hold even if the app has a bug |
 | Album search, year, tracklists, genres, song credits | MusicBrainz web service, `https://musicbrainz.org/ws/2/` | Free, no key, and its "release group" is exactly Crate's "album": one work, however many pressings |
 | **Album covers** | **Cover Art Archive**, `https://coverartarchive.org/release-group/<release group id>/front-500` | Free, no key, keyed by the same MusicBrainz ID. The URL is stored on the album row and loaded straight by the browser. Albums without art in the archive, and every manually entered album, show a plain coloured placeholder sleeve with the title |
+| Pressing details for a copy | Discogs API, `https://api.discogs.com` | Label, catalogue number, year, country and format for the physical record. Master versions and single releases are read without an account; search by name needs an optional token. Crate crosses from MusicBrainz to Discogs through the link MusicBrainz holds for the album, or a pasted Discogs link |
 | Song background | Wikipedia search API, fetched from the browser | Free, no key. Shown only when the article title matches the song |
 | Lyrics | Not shown or stored. A button opens a Genius search | The brief says to link out to a licensed lyrics site |
 | Tests | Vitest; PGlite (Postgres compiled to WebAssembly) for database tests | The real migrations and policies run inside the test process with no external database |
 
-Not used: Discogs and Spotify (both need keys and were not needed for this version).
+Not used: Spotify. Discogs images are not used either; covers stay with the Cover Art Archive.
 
 MusicBrainz asks for at most about one request per second. `src/lib/musicbrainz.ts` queues every call with a 1.1 second gap and retries a 503 once.
 
@@ -104,7 +105,7 @@ src/domain/       Pure logic with tests beside it (ratings, normalize, duplicate
                   manualEntry, nowPlaying, stats, suggest, background)
 src/lib/          supabase.ts (client), api.ts (every database call), musicbrainz.ts (throttled fetch),
                   auth.tsx, useLoad.ts, ranking.ts
-supabase/migrations/   0001 to 0008, plus supabase/setup.sql (all of them in one file, generated)
+supabase/migrations/   0001 to 0009, plus supabase/setup.sql (all of them in one file, generated)
 tests/db/         Database rule tests; tests/support/ has the PGlite setup and a Supabase stub
 tools/            local-backend/ and e2e/
 ```
@@ -171,6 +172,8 @@ Read: yourself and family. Insert and delete: your own. Update: only `ended_at` 
 - `track_marks.rating` is now `numeric(4,2)` with a check that it sits on a 0.1 step.
 - `albums.created_by` is no longer readable by the app (column grants).
 - Inserting into `copies` is no longer granted; copies are added through `add_copy`.
+
+- (0009) `copies` gains `discogs_release_id`, `label`, `catalog_number`, `pressing_year`, `pressing_country`, `format_details`, written only through `add_copy` (now with an optional pressing) and `set_copy_pressing`. `albums` gains `discogs_master_id`, set once through `set_album_discogs_master` and never changed. `collection_items` carries the pressing columns.
 
 ### Views
 
@@ -363,6 +366,9 @@ Each item was checked against the real migrations. Items fixed in the second ses
 
 - **Never run against real Supabase.** Likely trouble spots: the `on_auth_user_created` trigger on `auth.users`, email confirmation and password reset emails and their redirect settings, what PostgREST returns for a function that returns a null row (`join_group` on a wrong code; the app treats null and an all-null object the same), and any other behaviour the local backend imitates differently.
 - **Password reset was tested only against the local backend,** which prints the link instead of emailing it. It is web only: the link returns to the page's own address.
+- **Discogs has never been called for real.** The parsers are written from the documented response shapes and tested against fixtures. Not confirmed: that the browser may call `api.discogs.com` directly (cross-origin rules), and the exact fields of live responses. Check both in the first real run. If the browser is refused, the calls need to go through a Supabase Edge Function.
+- **A Discogs token in `.env` is public in any hosted build** (it is an `EXPO_PUBLIC_` value) and acts as the owner's Discogs account. Fine on a developer machine; for hosting, leave it empty or move search behind a server function.
+- **The first person to open the picker for an album fixes its Discogs master** for everyone, like the tracklist. A wrong MusicBrainz link cannot be corrected in the app; pasting a release link still works.
 - **Real covers never seen inside the app.** The design was reviewed with generated stand-in images.
 - **Web only.** iOS and Android were never built. Custom fonts load through `expo-font`; on a font failure the app falls back to the system typeface.
 - **No account basics beyond reset:** no email change, no account deletion, no "change password" while signed in.

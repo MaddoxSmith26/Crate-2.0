@@ -252,3 +252,65 @@ describe('bought gift claims', () => {
     expect(await admin.s.q(`select * from public.wishlist_claims`)).toEqual([]);
   });
 });
+
+describe('pressing details', () => {
+  const pressing = { release_id: 1234, label: 'Warner Bros. Records', catalog_number: 'BSK 3010', year: 1977, country: 'US', format: 'Vinyl, LP, Album' };
+
+  it('are saved with a copy and shown to the family, not to outsiders', async () => {
+    const { admin, members: [sam] } = await family('Sam');
+    const { albumId } = await album(admin.s, 'Pressed');
+    const copyId = (await admin.s.q(`select public.add_copy($1, null, $2::jsonb) as id`, [albumId, JSON.stringify(pressing)]))[0]!.id;
+    const seen = await sam!.s.q(`select discogs_release_id, label, catalog_number, pressing_year, pressing_country, format_details, pressing_note from public.collection_items where copy_id = $1`, [copyId]);
+    expect(seen).toEqual([{
+      discogs_release_id: 1234, label: 'Warner Bros. Records', catalog_number: 'BSK 3010', pressing_year: 1977, pressing_country: 'US',
+      format_details: 'Vinyl, LP, Album', pressing_note: 'Warner Bros. Records, BSK 3010, 1977, US',
+    }]);
+    const outsider = await person('Outsider');
+    expect(await outsider.s.q(`select * from public.collection_items where copy_id = $1`, [copyId])).toEqual([]);
+  });
+
+  it('count as saying which pressing a second copy is', async () => {
+    const me = await person('Collector');
+    const { albumId } = await album(me.s, 'TwoPressings');
+    await copy(me.s, albumId);
+    expect(await me.s.fails(`select public.add_copy($1, null, '{}'::jsonb)`, [albumId])).toContain('pressing_note_required');
+    await me.s.q(`select public.add_copy($1, null, $2::jsonb)`, [albumId, JSON.stringify(pressing)]);
+    expect((await me.s.q(`select count(*)::int as n from public.collection_items where album_id = $1`, [albumId]))[0]!.n).toBe(2);
+  });
+
+  it('can be set, changed and cleared only by the owner', async () => {
+    const { admin, members: [sam] } = await family('Sam');
+    const copyId = await copy(admin.s, (await album(admin.s, 'Later')).albumId);
+    expect(await sam!.s.fails(`select public.set_copy_pressing($1, $2::jsonb)`, [copyId, JSON.stringify(pressing)])).toContain('record_not_found');
+    expect(await sam!.s.fails(`update public.copies set label = 'Hacked' where id = $1`, [copyId])).toContain('permission denied');
+    expect(await admin.s.fails(`update public.copies set label = 'Direct' where id = $1`, [copyId])).toContain('permission denied');
+
+    await admin.s.q(`select public.set_copy_pressing($1, $2::jsonb)`, [copyId, JSON.stringify(pressing)]);
+    expect((await admin.s.q(`select label from public.collection_items where copy_id = $1`, [copyId]))[0]!.label).toBe('Warner Bros. Records');
+    await admin.s.q(`select public.set_copy_pressing($1, null)`, [copyId]);
+    expect(await admin.s.q(`select discogs_release_id, label, pressing_year from public.collection_items where copy_id = $1`, [copyId])).toEqual([
+      { discogs_release_id: null, label: null, pressing_year: null },
+    ]);
+  });
+
+  it('ignore junk values instead of storing them', async () => {
+    const me = await person('Junk');
+    const { albumId } = await album(me.s, 'JunkIn');
+    const junk = { release_id: '12; drop table copies', label: '   ', catalog_number: 'x'.repeat(500), year: 'nineteen', country: 7, format: null };
+    const copyId = (await me.s.q(`select public.add_copy($1, 'mine', $2::jsonb) as id`, [albumId, JSON.stringify(junk)]))[0]!.id;
+    const row = (await me.s.q(`select discogs_release_id, label, char_length(catalog_number) as n, pressing_year, pressing_country from public.collection_items where copy_id = $1`, [copyId]))[0]!;
+    expect(row).toEqual({ discogs_release_id: null, label: null, n: 100, pressing_year: null, pressing_country: '7' });
+    expect(await me.s.fails(`select public.set_copy_pressing($1, '[1,2]'::jsonb)`, [copyId])).toContain('invalid_pressing');
+  });
+
+  it('let an album remember its Discogs master once, and never change it', async () => {
+    const a = await person('First');
+    const b = await person('Second');
+    const { albumId } = await album(a.s, 'Mastered');
+    await a.s.q(`select public.set_album_discogs_master($1, 24047)`, [albumId]);
+    await b.s.q(`select public.set_album_discogs_master($1, 99999)`, [albumId]);
+    expect(await b.s.q(`select discogs_master_id from public.albums where id = $1`, [albumId])).toEqual([{ discogs_master_id: 24047 }]);
+    expect(await b.s.fails(`select public.set_album_discogs_master($1, -5)`, [albumId])).toContain('invalid_discogs_id');
+    expect(await b.s.fails(`update public.albums set discogs_master_id = 1 where id = $1`, [albumId])).toContain('permission denied');
+  });
+});

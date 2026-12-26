@@ -25,7 +25,7 @@ async function addAlbum(who: Session, title: string, trackCount: number, extra: 
 }
 
 async function addCopy(who: Session, albumId: string): Promise<string> {
-  const rows = await who.q(`insert into public.copies (album_id) values ($1) returning id`, [albumId]);
+  const rows = await who.q(`select public.add_copy($1) as id`, [albumId]);
   return rows[0]!.id as string;
 }
 
@@ -75,7 +75,7 @@ describe('accounts and family groups', () => {
 
   it('rejects a wrong code and a second group', async () => {
     const stranger = as(db, await createUser(db, 'Stranger'));
-    expect(await stranger.fails(`select public.join_group('NOPE00')`)).toContain('invalid_join_code');
+    expect((await stranger.q(`select (public.join_group('NOPE00')).id as id`))[0]!.id).toBeNull();
     expect(await sam.fails(`select public.create_group('Another')`)).toContain('already_in_group');
   });
 
@@ -154,13 +154,13 @@ describe('collection', () => {
   it('lets each person add only their own copies', async () => {
     const { albumId } = await addAlbum(maddox, 'Owned', 2);
     await addCopy(maddox, albumId);
-    expect(await sam.fails(`insert into public.copies (owner_id, album_id) values ($1, $2)`, [maddoxId, albumId])).toContain('row-level security');
+    expect(await sam.fails(`insert into public.copies (owner_id, album_id) values ($1, $2)`, [maddoxId, albumId])).toContain('permission denied');
   });
 
   it('counts two pressings as two copies of one album', async () => {
     const { albumId } = await addAlbum(maddox, 'Pressings', 2);
     await addCopy(maddox, albumId);
-    await maddox.q(`insert into public.copies (album_id, pressing_note) values ($1, '2011 reissue')`, [albumId]);
+    await maddox.q(`select public.add_copy($1, '2011 reissue')`, [albumId]);
     const rows = await maddox.q(`select album_id from public.collection_items where owner_id = $1 and album_id = $2`, [maddoxId, albumId]);
     expect(rows).toHaveLength(2);
     expect(new Set(rows.map((r) => r.album_id)).size).toBe(1);
@@ -429,7 +429,7 @@ describe('wishlist and gift claims', () => {
 
   it('expires after one month, after which someone else can claim', async () => {
     await sam.q(`select public.claim_wishlist_item($1)`, [itemId]);
-    const claim = await sam.q(`select expires_at - created_at = interval '1 month' as one_month from public.wishlist_claims where item_id = $1`, [itemId]);
+    const claim = await sam.q(`select expires_at = created_at + interval '1 month' as one_month from public.wishlist_claims where item_id = $1`, [itemId]);
     expect(claim).toEqual([{ one_month: true }]);
     await db.query(`update public.wishlist_claims set created_at = now() - interval '5 weeks', expires_at = now() - interval '1 day' where item_id = $1`, [itemId]);
     expect(await alex.q(`select claimer_name from public.wishlist_view where item_id = $1`, [itemId])).toEqual([{ claimer_name: null }]);

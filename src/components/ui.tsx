@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, maxContentWidth, radius, spacing, type } from '@/theme/tokens';
+import { colors, font, maxContentWidth, radius, spacing, type } from '@/theme/tokens';
 
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
   const insets = useSafeAreaInsets();
@@ -159,7 +159,7 @@ export function ErrorNote({ message }: { message: string | null | undefined }) {
   if (!message) return null;
   return (
     <View style={styles.errorNote} accessibilityRole="alert">
-      <Text style={{ color: colors.danger, fontSize: 14 }}>{message}</Text>
+      <Text style={{ color: colors.danger, fontSize: 14, fontFamily: font.regular }}>{message}</Text>
     </View>
   );
 }
@@ -180,7 +180,7 @@ export const styles = StyleSheet.create({
   content: { width: '100%', maxWidth: maxContentWidth, alignSelf: 'center', paddingHorizontal: spacing.md, paddingTop: spacing.md },
   pageHeader: { marginBottom: spacing.md },
   back: { paddingVertical: spacing.sm, alignSelf: 'flex-start' },
-  backText: { color: colors.accent, fontSize: 15, fontWeight: '600' },
+  backText: { color: colors.accent, fontSize: 15, fontFamily: font.semibold },
   title: { ...type.title, color: colors.text },
   heading: { ...type.heading, color: colors.text },
   body: { ...type.body, color: colors.text },
@@ -199,18 +199,18 @@ export const styles = StyleSheet.create({
   buttonPrimary: { backgroundColor: colors.accent, borderColor: colors.accent },
   buttonGhost: { backgroundColor: 'transparent', borderColor: 'transparent' },
   buttonDanger: { backgroundColor: 'transparent', borderColor: colors.danger },
-  buttonText: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  buttonText: { color: colors.text, fontSize: 15, fontFamily: font.bold },
   chip: {
     minHeight: 36, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border,
     backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',
   },
   chipSelected: { backgroundColor: colors.accent, borderColor: colors.accent },
-  chipText: { color: colors.text, fontSize: 13, fontWeight: '600' },
+  chipText: { color: colors.text, fontSize: 13, fontFamily: font.semibold },
   pill: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2 },
-  pillText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.4 },
+  pillText: { fontSize: 11, fontFamily: font.bold },
   input: {
     minHeight: 46, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface,
-    color: colors.text, paddingHorizontal: spacing.md, paddingVertical: 10, fontSize: 16,
+    color: colors.text, paddingHorizontal: spacing.md, paddingVertical: 10, fontSize: 16, fontFamily: font.regular,
   },
   card: { backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: spacing.md },
   center: { padding: spacing.xl, alignItems: 'center', justifyContent: 'center' },

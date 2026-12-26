@@ -141,6 +141,26 @@ async function handleAuth(req, url, body) {
     if (!found.rows.length) throw httpError(401, 'Invalid JWT', 'bad_jwt');
     return publicUser(found.rows[0]);
   }
+  if (path === '/user' && req.method === 'PUT') {
+    const id = userIdFrom(req);
+    const found = await db.query(`select * from auth.users where id::text = $1`, [id ?? '']);
+    if (!found.rows.length) throw httpError(401, 'Invalid JWT', 'bad_jwt');
+    if (body?.password !== undefined) {
+      if (String(body.password).length < 6) throw httpError(422, 'Password should be at least 6 characters.', 'weak_password');
+      await db.query(`update auth.local_passwords set password = $2 where user_id = $1`, [id, String(body.password)]);
+    }
+    return publicUser(found.rows[0]);
+  }
+  if (path === '/recover' && req.method === 'POST') {
+    // No email is sent locally. Print the link a real email would carry.
+    const found = await db.query(`select * from auth.users where email = $1`, [String(body?.email ?? '').trim().toLowerCase()]);
+    if (found.rows.length) {
+      const session = makeSession(found.rows[0]);
+      const target = url.searchParams.get('redirect_to') ?? 'http://localhost:8081';
+      console.log(`Password reset link for ${found.rows[0].email}:\n  ${target}/#access_token=${session.access_token}&refresh_token=${session.refresh_token}&expires_in=${session.expires_in}&token_type=bearer&type=recovery`);
+    }
+    return {};
+  }
   if (path === '/logout') return undefined;
   throw httpError(404, `Local backend does not support ${req.method} ${url.pathname}`);
 }
@@ -280,7 +300,7 @@ async function handleRest(req, url, body) {
 const cors = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': '*',
-  'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS',
+  'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
   'access-control-expose-headers': 'content-range',
 };
 

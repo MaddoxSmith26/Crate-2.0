@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 
 import { computeStats, yearRecap, yearsWithListens, type ListenEntry, type Tally } from '@/domain/stats';
 import type { ListenRow } from '@/lib/api';
-import { colors, spacing } from '@/theme/tokens';
+import { colors, font, spacing } from '@/theme/tokens';
 
 import { Card, Chip, SectionTitle, styles as s } from './ui';
 
@@ -15,7 +15,7 @@ const plural = (n: number) => `${n} listen${n === 1 ? '' : 's'}`;
 function Big({ value, label }: { value: string; label: string }) {
   return (
     <View style={{ minWidth: 96 }}>
-      <Text style={{ color: colors.text, fontSize: 28, fontWeight: '800' }}>{value}</Text>
+      <Text style={{ color: colors.text, fontSize: 28, fontFamily: font.display }}>{value}</Text>
       <Text style={s.label}>{label}</Text>
     </View>
   );
@@ -28,7 +28,7 @@ function TopList({ title, items }: { title: string; items: Tally[] }) {
       {items.map((item, index) => (
         <View key={item.key} style={[s.rowBetween, { paddingVertical: 4 }]}>
           <Text numberOfLines={1} style={[s.body, { flex: 1 }]}>
-            <Text style={{ color: colors.accent, fontWeight: '800' }}>{index + 1}  </Text>
+            <Text style={{ color: colors.accent, fontFamily: font.display }}>{index + 1}  </Text>
             {item.label}
             {item.sublabel ? <Text style={{ color: colors.textFaint }}>  {item.sublabel}</Text> : null}
           </Text>
@@ -99,7 +99,7 @@ export function StatsBlock({ listens, whose = 'My' }: { listens: ListenRow[]; wh
             return (
               <View key={month} style={{ flex: 1, alignItems: 'center' }}>
                 <View style={{ width: '100%', height: Math.max(2, (count / max) * 52), backgroundColor: count > 0 ? colors.accent : colors.border, borderRadius: 2 }} />
-                <Text style={{ color: colors.textFaint, fontSize: 10, marginTop: 3 }}>{MONTHS[month]!.slice(0, 1)}</Text>
+                <Text style={{ color: colors.textFaint, fontSize: 10, marginTop: 3, fontFamily: font.regular }}>{MONTHS[month]!.slice(0, 1)}</Text>
               </View>
             );
           })}

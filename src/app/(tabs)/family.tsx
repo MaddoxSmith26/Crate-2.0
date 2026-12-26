@@ -6,11 +6,12 @@ import { Pressable, Text, View } from 'react-native';
 import { AlbumRow } from '@/components/AlbumRow';
 import { Button, Card, ErrorNote, Field, Loading, Screen, SectionTitle, styles as s } from '@/components/ui';
 import {
-  cancelLoanRequest, createGroup, decideLoan, getMyGroup, joinGroup, leaveGroup, listLoans, listProfiles, returnLoan, updateDisplayName,
+  cancelLoanRequest, createGroup, decideLoan, getMyGroup, getMyGroupAdmin, joinGroup, leaveGroup, listLoans, listProfiles, removeMember,
+  returnLoan, rotateJoinCode, updateDisplayName,
 } from '@/lib/api';
 import { useAuth, useUserId } from '@/lib/auth';
 import { useAction, useLoad } from '@/lib/useLoad';
-import { colors, spacing } from '@/theme/tokens';
+import { colors, font, spacing } from '@/theme/tokens';
 
 export default function Family() {
   const userId = useUserId();
@@ -20,10 +21,12 @@ export default function Family() {
   const [code, setCode] = useState('');
   const [newName, setNewName] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const [confirmNewCode, setConfirmNewCode] = useState(false);
   const { busy, error, run } = useAction();
 
   const { data, error: loadError, loading, reload } = useLoad(
-    async () => ({ group: await getMyGroup(), profiles: await listProfiles(), loans: await listLoans() }),
+    async () => ({ group: await getMyGroup(), profiles: await listProfiles(), loans: await listLoans(), adminId: await getMyGroupAdmin() }),
     [userId],
   );
   if (loading) return <Screen><Loading /></Screen>;
@@ -31,6 +34,7 @@ export default function Family() {
   const group = data?.group ?? null;
   const profiles = data?.profiles ?? [];
   const me = profiles.find((p) => p.id === userId);
+  const iRunIt = data?.adminId === userId;
   const loans = data?.loans ?? [];
   const toDecide = loans.filter((l) => l.owner_id === userId && l.status === 'requested');
   const myAsks = loans.filter((l) => l.borrower_id === userId && l.status === 'requested');
@@ -51,30 +55,55 @@ export default function Family() {
           <Text style={s.title}>{group.name}</Text>
           <Card style={{ marginTop: spacing.sm }}>
             <Text style={s.label}>Join code</Text>
-            <Text selectable accessibilityLabel={`Join code ${group.join_code.split('').join(' ')}`} style={{ color: colors.accent, fontSize: 34, fontWeight: '800', letterSpacing: 6 }}>
+            <Text selectable accessibilityLabel={`Join code ${group.join_code.split('').join(' ')}`} style={{ color: colors.accent, fontSize: 34, fontFamily: font.display, letterSpacing: 6 }}>
               {group.join_code}
             </Text>
             <Text style={s.muted}>Give this code to family members. They create an account, then enter it here.</Text>
+            {iRunIt ? (
+              confirmNewCode ? (
+                <View style={[s.wrap, { marginTop: spacing.sm }]}>
+                  <Button label="Yes, make a new code" small kind="primary" busy={busy} onPress={() => act(rotateJoinCode).then(() => setConfirmNewCode(false))} />
+                  <Button label="Keep this one" small onPress={() => setConfirmNewCode(false)} />
+                  <Text style={[s.faint, { width: '100%' }]}>The old code stops working. Everyone already in the group stays.</Text>
+                </View>
+              ) : (
+                <Button label="Make a new code" small kind="ghost" onPress={() => setConfirmNewCode(true)} style={{ alignSelf: 'flex-start', marginTop: spacing.xs }} />
+              )
+            ) : null}
           </Card>
 
           <SectionTitle>Members</SectionTitle>
           {profiles.map((p) => (
-            <Pressable
-              key={p.id}
-              accessibilityRole="link"
-              accessibilityLabel={p.id === userId ? `${p.display_name}, you` : `${p.display_name}. Open their records, ranking and listening.`}
-              disabled={p.id === userId}
-              onPress={() => router.push(`/member/${p.id}`)}
-              style={s.listRow}>
-              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: colors.accent, fontWeight: '800', fontSize: 16 }}>{p.display_name.slice(0, 1).toUpperCase()}</Text>
-              </View>
-              <Text style={[s.body, { flex: 1, fontWeight: '600' }]}>
-                {p.display_name}
-                {p.id === userId ? <Text style={{ color: colors.textFaint }}>  (you)</Text> : null}
-              </Text>
-              {p.id === userId ? null : <Text style={{ color: colors.accent, fontSize: 13, fontWeight: '700' }}>View ›</Text>}
-            </Pressable>
+            <View key={p.id} style={s.listRow}>
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={p.id === userId ? `${p.display_name}, you` : `${p.display_name}. Open their records, ranking and listening.`}
+                disabled={p.id === userId}
+                onPress={() => router.push(`/member/${p.id}`)}
+                style={[s.row, { flex: 1, gap: spacing.md }]}>
+                <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ color: colors.accent, fontFamily: font.display, fontSize: 18 }}>{p.display_name.slice(0, 1).toUpperCase()}</Text>
+                </View>
+                <Text style={[s.body, { flex: 1, fontFamily: font.semibold }]}>
+                  {p.display_name}
+                  <Text style={{ color: colors.textFaint, fontFamily: font.regular }}>
+                    {p.id === userId ? '  (you)' : ''}
+                    {p.id === data?.adminId ? '  runs the group' : ''}
+                  </Text>
+                </Text>
+              </Pressable>
+              {p.id === userId ? null : confirmRemove === p.id ? (
+                <View style={s.row}>
+                  <Button label={`Yes, remove ${p.display_name}`} small kind="danger" busy={busy} onPress={() => act(() => removeMember(p.id)).then(() => setConfirmRemove(null))} />
+                  <Button label="Keep" small onPress={() => setConfirmRemove(null)} />
+                </View>
+              ) : (
+                <View style={s.row}>
+                  {iRunIt ? <Button label="Remove" small kind="ghost" onPress={() => setConfirmRemove(p.id)} /> : null}
+                  <Button label="View" small onPress={() => router.push(`/member/${p.id}`)} />
+                </View>
+              )}
+            </View>
           ))}
           {profiles.length > 1 ? (
             <Button label="Compare rankings" small kind="ghost" onPress={() => router.push('/compare')} style={{ alignSelf: 'flex-start', marginTop: spacing.xs }} />

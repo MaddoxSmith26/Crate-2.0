@@ -5,12 +5,13 @@ import { Text } from 'react-native';
 import { AlbumGrid, type GridItem } from '@/components/AlbumGrid';
 import { AlbumRow } from '@/components/AlbumRow';
 import { StatsBlock } from '@/components/StatsBlock';
+import { ScoreSticker } from '@/components/ScoreSticker';
 import { Button, Empty, ErrorNote, Loading, PageHeader, Screen, SectionTitle, styles as s } from '@/components/ui';
 import { formatAlbumRating } from '@/domain/ratings';
 import { getProfile, listCollection, listListens, listScores } from '@/lib/api';
 import { rankScores } from '@/lib/ranking';
 import { useLoad } from '@/lib/useLoad';
-import { colors } from '@/theme/tokens';
+import { colors, font } from '@/theme/tokens';
 
 export default function Member() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -54,7 +55,7 @@ export default function Member() {
         <AlbumRow
           key={item.albumId} albumId={item.albumId} title={item.title} artist={item.artist} coverUrl={item.coverUrl}
           leading={String(item.rank)} href={`/album/${item.albumId}?user=${id}`}
-          right={<Text style={{ color: colors.accent, fontSize: 18, fontWeight: '800' }}>{formatAlbumRating(item.rating)}</Text>}
+          right={<ScoreSticker rating={item.rating} complete size={42} />}
         />
       ))}
       {ranking.length > 10 ? <Text style={s.faint}>Showing the top 10 of {ranking.length}. Compare to see them all.</Text> : null}

@@ -13,7 +13,7 @@ import { pickDefaultEdition, resultBadge, type AlbumSearchResult, type Edition, 
 import { findAlbumByMbid, getTracks, type NewTrack } from '@/lib/api';
 import { loadEditions, loadGenres, loadTracklist, searchAlbums } from '@/lib/musicbrainz';
 import { useAction } from '@/lib/useLoad';
-import { colors, spacing } from '@/theme/tokens';
+import { colors, font, spacing } from '@/theme/tokens';
 
 const toNewTracks = (tracks: ParsedTrack[]): NewTrack[] =>
   tracks.map((t) => ({ disc: t.disc, position: t.position, title: t.title, length_ms: t.lengthMs, recording_mbid: t.recordingMbid }));
@@ -172,7 +172,7 @@ export default function Add() {
                     style={({ pressed }) => [s.listRow, { opacity: pressed ? 0.7 : 1 }]}>
                     <Cover uri={result.coverUrl} title={result.title} size={64} />
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700' }}>{result.title}</Text>
+                      <Text style={{ color: colors.text, fontSize: 16, fontFamily: font.bold }}>{result.title}</Text>
                       <Text style={s.muted}>
                         {result.artist} · {result.year ?? 'Year unknown'}
                       </Text>

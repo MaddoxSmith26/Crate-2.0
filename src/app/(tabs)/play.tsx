@@ -12,7 +12,7 @@ import { countsByAlbum } from '@/domain/stats';
 import { deleteListen, getTracks, listListens, listScores, listShelf, startListening, stopListening, type ListenRow, type Track } from '@/lib/api';
 import { useUserId } from '@/lib/auth';
 import { useAction, useLoad } from '@/lib/useLoad';
-import { colors, spacing } from '@/theme/tokens';
+import { colors, font, spacing } from '@/theme/tokens';
 
 /** After this long past the end of the record, a session is treated as over. */
 const GRACE_MS = 30 * 60_000;
@@ -40,7 +40,7 @@ function NowPlayingCard({ listen, tracks, onStop, busy }: { listen: ListenRow; t
           {estimate.state === 'playing' && current ? (
             <View style={{ marginTop: spacing.sm }}>
               <Text style={s.faint}>Probably playing</Text>
-              <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800' }}>{current.title}</Text>
+              <Text style={{ color: colors.text, fontSize: 20, fontFamily: font.display }}>{current.title}</Text>
               <Text style={s.muted}>
                 Track {estimate.index + 1} of {tracks.length} · {formatDuration(estimate.positionMs)} / {formatDuration(estimate.lengthMs)}
               </Text>

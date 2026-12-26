@@ -11,6 +11,10 @@ in separate browser sessions.
     npx serve dist -l 4173 -s &
     python3 tools/e2e/run.py
 
+The password reset step reads the reset link from the local backend's
+output, so send that to a file and name it in BACKEND_LOG:
+    node tools/local-backend/server.mjs > /tmp/backend.log 2>&1 &
+
 Needs Python with Playwright and a Chrome install. Screenshots go to the
 folder in SHOTS (default /tmp/shots).
 """
@@ -20,6 +24,7 @@ from playwright.sync_api import sync_playwright, expect
 APP = os.environ.get("APP", "http://localhost:4173")
 SHOTS = os.environ.get("SHOTS", "/tmp/shots")
 CHROME = os.environ.get("CHROME", "/usr/bin/google-chrome")
+BACKEND_LOG = os.environ.get("BACKEND_LOG", "/tmp/backend.log")   # where the local backend's output goes
 RUN = str(int(time.time()))
 
 RG = "416bb5e5-c7d1-3977-8fd7-7c9daf6c2be6"
@@ -114,7 +119,7 @@ def main():
             mock_network(ctx)
             page = ctx.new_page()
             page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
-            page.on("console", lambda m: errors.append(f"console: {m.text}") if m.type == "error" and "coverartarchive" not in m.text and "404" not in m.text else None)
+            page.on("console", lambda m: errors.append(f"console: {m.text}") if m.type == "error" and not m.text.startswith("Failed to load resource") else None)
             return page
         m, s = person(), person()
 
@@ -224,9 +229,62 @@ def main():
         m.go_back(); btn(m, "Remove").click(); btn(m, "Yes, remove").click(); sees(m, "Your ratings and listens are kept"); sees(m, "8.75"); step(m, "removed-keeps-history")
         m.goto(f"{APP}/collection"); sees(m, "2 albums"); m.goto(f"{APP}/ranking"); sees(m, "8.75")
 
+        # ---- now-playing strip on other tabs
+        m.goto(f"{APP}/collection"); m.get_by_role("link", name=re.compile("^The Dark Side of the Moon by Pink Floyd")).first.click()
+        btn(m, "Play now").click(); sees(m, "Probably playing")
+        tab(m, "Collection"); sees(m, "Now playing: The Dark Side of the Moon"); step(m, "now-playing-strip")
+        m.get_by_role("link", name=re.compile("^Now playing")).click(); btn(m, "Stop").click(); sees(m, "Nothing on the turntable")
+        tab(m, "Collection"); gone(m, "Now playing:")
+
+        # ---- bought gift claims stay hidden from the wisher
+        add_manual(m, "Steely Dan", "Gaucho", "Babylon Sisters\nHey Nineteen", target="wishlist")
+        btn(m, "Add to my wishlist").click(); sees(m, "Gaucho")
+        s.goto(f"{APP}/wishlist"); btn(s, "I'm getting this").click(); btn(s, "I bought it").click(); sees(s, "You bought this"); step(s, "sam-bought")
+        m.goto(f"{APP}/wishlist"); sees(m, "Gaucho"); gone(m, "bought"); gone(m, "getting this"); gone(m, "Sam")
+
+        # ---- the person who runs the group: new join code, remove a member
+        tab(m, "Family"); sees(m, "runs the group")
+        btn(m, "Make a new code").click(); btn(m, "Yes, make a new code").click()
+        m.wait_for_timeout(800)
+        new_code = m.get_by_label(re.compile("^Join code [A-Z0-9 ]+$")).inner_text().strip()
+        assert new_code != code and re.fullmatch(r"[A-Z2-9]{6}", new_code), (code, new_code)
+        s.goto(f"{APP}/family"); expect(btn(s, "Remove")).to_have_count(0)      # Sam does not run the group
+        btn(m, "Remove").click(); btn(m, "Yes, remove Sam").click()
+        expect(m.get_by_role("link", name=re.compile("^Sam\\."))).to_have_count(0, timeout=8000); step(m, "sam-removed")
+        s.goto(f"{APP}/family"); sees(s, "Join with a code"); s.goto(f"{APP}/collection"); btn(s, "Whole family").click(); gone(s, "Maddox's")
+        s.goto(f"{APP}/notifications"); sees(s, "You were removed from The Smiths")
+        s.goto(f"{APP}/family"); s.get_by_label("Join code").fill(code); btn(s, "Join family group").click()   # the old code is dead
+        sees(s, "did not match a family group"); step(s, "old-code-refused")
+        m.goto(f"{APP}/notifications"); gone(m, "Gaucho")
+
+        # ---- every piece of text uses the app typefaces
+        for path in ["/collection", "/ranking", "/play", "/wishlist", "/family"]:
+            m.goto(f"{APP}{path}"); m.wait_for_timeout(900)
+            stray = m.evaluate("""() => [...document.querySelectorAll('div[dir=auto], input, textarea')]
+                .filter(e => e.offsetParent && e.innerText !== '' && !getComputedStyle(e).fontFamily.includes('Archivo'))
+                .map(e => (e.innerText || e.placeholder || '').slice(0, 40))""")
+            assert not stray, f"text not in the app typeface on {path}: {stray}"
+        print("ok  typefaces applied on every tab", flush=True)
+
         # ---- phone width, sign out
         m.set_viewport_size({"width": 390, "height": 800}); m.goto(f"{APP}/collection"); sees(m, "2 albums"); step(m, "phone-collection")
         tab(m, "Family"); btn(m, "Sign out").click(); sees(m, "Sign in to flip through your records"); step(m, "signed-out")
+
+        # ---- forgot password: the reset link opens "choose a new password"
+        m.set_viewport_size({"width": 1100, "height": 900})
+        btn(m, "Forgot your password?").click(); m.get_by_label("Email").fill(f"maddox-{RUN}@example.test")
+        btn(m, "Send reset link").click(); sees(m, "a reset link is on its way"); step(m, "reset-requested")
+        m.wait_for_timeout(500)
+        links = re.findall(r"^\s+(http\S+type=recovery)\s*$", open(BACKEND_LOG).read(), re.M)
+        assert links, "the local backend did not print a reset link"
+        m.goto("about:blank"); m.goto(links[-1]); sees(m, "Choose a new password"); step(m, "choose-new-password")
+        m.get_by_label("New password", exact=True).fill("crate-test-2"); m.get_by_label("New password again").fill("crate-test-2")
+        btn(m, "Save new password").click(); expect(m.get_by_role("tab", name="Collection")).to_be_visible(timeout=10000)
+        tab(m, "Family"); btn(m, "Sign out").click(); sees(m, "Sign in to flip through your records")
+        m.get_by_label("Email").fill(f"maddox-{RUN}@example.test"); m.get_by_label("Password", exact=True).fill("crate-test-1"); btn(m, "Sign in").click()
+        sees(m, "Invalid login credentials")
+        m.get_by_label("Password", exact=True).fill("crate-test-2"); btn(m, "Sign in").click()
+        expect(m.get_by_role("tab", name="Collection")).to_be_visible(timeout=10000); step(m, "signed-in-with-new-password")
         browser.close()
     if errors:
         print("\nBrowser errors:"); [print("  ", e) for e in dict.fromkeys(errors)]

@@ -12,7 +12,7 @@ import { formatDuration } from '@/domain/nowPlaying';
 import { getAlbum, getTrack } from '@/lib/api';
 import { loadCredits } from '@/lib/musicbrainz';
 import { useLoad } from '@/lib/useLoad';
-import { colors, spacing } from '@/theme/tokens';
+import { colors, spacing, font } from '@/theme/tokens';
 
 function CreditGroup({ title, lines }: { title: string; lines: string[] }) {
   if (lines.length === 0) return null;
@@ -96,7 +96,7 @@ export default function TrackPage() {
       <SectionTitle>Lyrics</SectionTitle>
       <Text style={[s.muted, { marginBottom: spacing.sm }]}>Crate does not show or store lyrics. This opens a licensed lyrics site.</Text>
       <Button label="Find lyrics on Genius" onPress={() => void Linking.openURL(lyricsSearchUrl(album.artist, track.title))} style={{ alignSelf: 'flex-start' }} />
-      <Text style={{ color: colors.textFaint, fontSize: 12, marginTop: spacing.sm }}>Opens genius.com in your browser.</Text>
+      <Text style={{ color: colors.textFaint, fontSize: 12, marginTop: spacing.sm, fontFamily: font.regular }}>Opens genius.com in your browser.</Text>
     </Screen>
   );
 }

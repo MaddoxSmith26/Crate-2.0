@@ -8,7 +8,7 @@ import { Text, View } from 'react-native';
 
 import { AlbumRow } from '@/components/AlbumRow';
 import { Button, Empty, ErrorNote, Loading, Pill, Screen, SectionTitle, styles as s } from '@/components/ui';
-import { addCopy, cancelClaim, claimWishlistItem, listWishlist, removeFromWishlist, type WishlistRow } from '@/lib/api';
+import { addCopy, cancelClaim, claimWishlistItem, listWishlist, markClaimBought, removeFromWishlist, type WishlistRow } from '@/lib/api';
 import { useUserId } from '@/lib/auth';
 import { useAction, useLoad } from '@/lib/useLoad';
 import { colors, spacing } from '@/theme/tokens';
@@ -72,16 +72,19 @@ export default function Wishlist() {
                 artist={row.artist}
                 coverUrl={row.cover_url}
                 detail={
-                  claimedByMe && row.claim_expires_at
-                    ? `Your claim lasts until ${new Date(row.claim_expires_at).toLocaleDateString()}`
+                  claimedByMe
+                    ? row.claim_bought_at
+                      ? 'You bought this. Your claim stays until they have it.'
+                      : `Your claim lasts until ${new Date(row.claim_expires_at ?? '').toLocaleDateString()} unless you mark it bought`
                     : row.claim_id
-                      ? `${row.claimer_name} is getting this`
+                      ? `${row.claimer_name} ${row.claim_bought_at ? 'bought' : 'is getting'} this`
                       : undefined
                 }
                 right={
                   claimedByMe ? (
                     <View style={[s.row, { flexWrap: 'wrap', justifyContent: 'flex-end' }]}>
-                      <Pill label="You're getting this" tone="success" />
+                      <Pill label={row.claim_bought_at ? 'You bought this' : "You're getting this"} tone="success" />
+                      {row.claim_bought_at ? null : <Button label="I bought it" small busy={busy} onPress={() => act(() => markClaimBought(row.claim_id!))} />}
                       <Button label="Cancel" small kind="ghost" onPress={() => act(() => cancelClaim(row.claim_id!))} />
                     </View>
                   ) : row.claim_id ? (
@@ -94,7 +97,7 @@ export default function Wishlist() {
             );
           })}
           <Text style={[s.faint, { marginTop: spacing.xs }]}>
-            {name} cannot see who is getting what. <Text style={{ color: colors.textMuted }}>A claim clears itself after one month.</Text>
+            {name} cannot see who is getting what. A claim clears itself after one month unless it is marked bought.
           </Text>
         </View>
       ))}

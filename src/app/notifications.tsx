@@ -6,7 +6,7 @@ import { Button, Empty, ErrorNote, Loading, PageHeader, Screen, styles as s } fr
 import { listNotifications, markAllNotificationsRead, markNotificationRead } from '@/lib/api';
 import { useUserId } from '@/lib/auth';
 import { useAction, useLoad } from '@/lib/useLoad';
-import { colors } from '@/theme/tokens';
+import { colors, font } from '@/theme/tokens';
 
 export default function Notifications() {
   const userId = useUserId();
@@ -43,7 +43,7 @@ export default function Notifications() {
           style={s.listRow}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: item.read_at ? 'transparent' : colors.accent }} />
           <View style={{ flex: 1 }}>
-            <Text style={[s.body, { fontWeight: item.read_at ? '400' : '700' }]}>{item.title}</Text>
+            <Text style={[s.body, { fontFamily: item.read_at ? font.regular : font.bold }]}>{item.title}</Text>
             {item.body ? <Text style={s.muted}>{item.body}</Text> : null}
             <Text style={s.faint}>{new Date(item.created_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</Text>
           </View>

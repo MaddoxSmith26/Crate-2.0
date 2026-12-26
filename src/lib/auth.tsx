@@ -2,7 +2,9 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { supabase } from './supabase';
+import { Platform } from 'react-native';
+
+import { openedFromRecoveryLink, supabase } from './supabase';
 
 interface AuthState {
   /** True until the saved session has been checked. */
@@ -13,6 +15,12 @@ interface AuthState {
   /** Returns true when the account is ready to use, false when an email confirmation is needed first. */
   signUp: (email: string, password: string, displayName: string) => Promise<boolean>;
   signOut: () => Promise<void>;
+  /** True after arriving from a password reset link, until a new password is saved. */
+  recovering: boolean;
+  /** Emails a reset link. Resolves the same way whether or not the address has an account. */
+  requestPasswordReset: (email: string) => Promise<void>;
+  /** Sets a new password for the signed-in person. */
+  updatePassword: (password: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -20,6 +28,7 @@ const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(supabase !== null);
+  const [recovering, setRecovering] = useState(openedFromRecoveryLink);
 
   useEffect(() => {
     if (!supabase) return;
@@ -27,7 +36,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(data.session);
       setLoading(false);
     });
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true);
+      if (event === 'SIGNED_OUT') setRecovering(false);
+      setSession(next);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
@@ -52,8 +65,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut: async () => {
         await supabase!.auth.signOut();
       },
+      recovering,
+      requestPasswordReset: async (email) => {
+        // The link comes back to wherever the app is running.
+        const redirectTo = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : undefined;
+        const { error } = await supabase!.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+        if (error) throw new Error(error.message);
+      },
+      updatePassword: async (password) => {
+        const { error } = await supabase!.auth.updateUser({ password });
+        if (error) throw new Error(error.message);
+        setRecovering(false);
+      },
     }),
-    [loading, session],
+    [loading, session, recovering],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

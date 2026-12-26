@@ -36,7 +36,9 @@ These come from the product brief. Enforce them in the database (Row Level Secur
 - MusicBrainz allows about one request per second per client. Throttle calls. No API key is needed for MusicBrainz or the Cover Art Archive.
 - All Supabase access goes through `src/lib/api.ts`. Reads use views that run with the caller's Row Level Security; multi-step changes use database functions.
 - Keep client queries simple (plain filters, no nested selects) so `tools/local-backend` can keep emulating them.
-- A new table needs three things: RLS enabled with policies, grants in a new migration (see `0006_grants.sql`), and rule tests in `tests/db/`.
+- A new table needs three things: RLS enabled with policies, grants in the same migration (see `0006_grants.sql` for the pattern), and rule tests in `tests/db/`.
+- Never edit a migration that may already be applied. Add a new numbered file, then run `npm run db:bundle` to rebuild `supabase/setup.sql`.
+- Text styles pick a typeface from `font` in `src/theme/tokens.ts` and never set `fontWeight`. The end-to-end script fails if any text falls back to the system face.
 - Before calling a task done, run `npm test` and `npm run typecheck`.
 - Write docs and UI copy without em dashes.
 
@@ -62,3 +64,10 @@ These come from the product brief. Enforce them in the database (Row Level Secur
 | 2026-11-16 | Database rules are tested with PGlite, and the app end to end through `tools/local-backend` | Real Postgres and real policies with no external account |
 | 2026-11-16 | Moods use MusicBrainz genres plus the person's own ratings and listens | No extra service or key |
 | 2026-11-16 | Song background comes from Wikipedia and is shown only when the article title matches the song | A search can return the wrong page |
+| 2026-12-25 | Nobody can leave or be removed from a group while a record is out on loan either way | A physical record would be stranded outside the family, and the borrower could keep rating it |
+| 2026-12-25 | A wrong join code returns null instead of raising an error | An error rolls back the record of the attempt, so the 5-per-15-minutes limit could never trigger |
+| 2026-12-25 | The group admin is the creator, or the longest-standing member once the creator has left | Someone must always be able to rotate the code and remove a member |
+| 2026-12-25 | Copies are added only through `add_copy`; another copy of an album you have needs a pressing note | Moves the duplicate rule from the app into the database |
+| 2026-12-25 | A gift claim marked bought never expires; it ends when the wisher adds the record or the claimer cancels | "Expires after one month if nothing happens": buying it is something happening |
+| 2026-12-25 | Visual direction: bottle-green bin, paper divider cards, price-sticker yellow, scores on round stickers, Archivo and Archivo Narrow | Taken from the record shop itself so covers carry the colour and the app does not look like a generic dark dashboard |
+| 2026-12-25 | Password reset is detected from the URL at start-up, not from the auth event | The Supabase client consumes the link before any screen is listening |

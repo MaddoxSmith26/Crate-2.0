@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { AlbumGrid, type GridItem } from '@/components/AlbumGrid';
+import { AlbumGrid, type GridDivider, type GridItem } from '@/components/AlbumGrid';
 import { Button, Chip, Empty, ErrorNote, Loading, Screen, SectionTitle, styles as s } from '@/components/ui';
 import { listCollection, listShelf, type CollectionItem } from '@/lib/api';
 import { useUserId } from '@/lib/auth';
@@ -29,6 +29,15 @@ function toTiles(items: CollectionItem[], showOwner: boolean, me: string): GridI
   return [...tiles.values()];
 }
 
+/** From this many albums up, the grid is filed behind lettered dividers like a shop bin. */
+const DIVIDERS_FROM = 8;
+
+/** The letter an artist is filed under: "The Beatles" under B, "2Pac" under #. */
+function filingLetter(artist: string): string {
+  const first = artist.replace(/^(the|a|an)\s+/i, '').trim().normalize('NFKD').slice(0, 1).toUpperCase();
+  return /[A-Z]/.test(first) ? first : '#';
+}
+
 export default function Collection() {
   const userId = useUserId();
   const router = useRouter();
@@ -43,6 +52,19 @@ export default function Collection() {
   );
 
   const tiles = useMemo(() => toTiles(data?.items ?? [], view === 'family', userId), [data, view, userId]);
+  // One flowing grid with a lettered divider card before each letter's records.
+  const filed = useMemo(() => {
+    const byLetter = new Map<string, GridItem[]>();
+    for (const tile of tiles) {
+      const letter = filingLetter(tile.artist);
+      byLetter.set(letter, [...(byLetter.get(letter) ?? []), tile]);
+    }
+    const letters = [...byLetter.keys()].sort((x, y) => (x === '#' ? 1 : y === '#' ? -1 : x.localeCompare(y)));
+    return letters.flatMap((letter): (GridItem | GridDivider)[] => {
+      const group = byLetter.get(letter)!;
+      return [{ key: `divider:${letter}`, letter, count: group.length }, ...group];
+    });
+  }, [tiles]);
   const borrowed: GridItem[] = (data?.borrowed ?? []).map((item) => ({
     key: `borrowed:${item.copy_id}`, albumId: item.album_id, title: item.title, artist: item.artist, coverUrl: item.cover_url,
     caption: `From ${item.owner_name}`, badge: 'Borrowed',
@@ -76,7 +98,7 @@ export default function Collection() {
               <SectionTitle>My records</SectionTitle>
             </>
           ) : null}
-          <AlbumGrid items={tiles} />
+          <AlbumGrid items={tiles.length >= DIVIDERS_FROM ? filed : tiles} />
           <Text style={[s.faint, { marginTop: spacing.lg }]}>
             {tiles.length} {tiles.length === 1 ? 'album' : 'albums'}
             {view === 'family' ? ' across the family' : ''}

@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Cover } from '@/components/Cover';
+import { ScoreSticker } from '@/components/ScoreSticker';
 import { RatingPicker } from '@/components/RatingPicker';
 import { Button, Card, Empty, ErrorNote, Field, Loading, PageHeader, Pill, Screen, SectionTitle, styles as s } from '@/components/ui';
 import { parseDateInput, todayInput } from '@/domain/manualEntry';
@@ -18,7 +19,7 @@ import {
 } from '@/lib/api';
 import { useUserId } from '@/lib/auth';
 import { useAction, useLoad } from '@/lib/useLoad';
-import { colors, radius, spacing } from '@/theme/tokens';
+import { colors, font, radius, spacing } from '@/theme/tokens';
 
 const STATUS_LABEL = { not_started: 'Not rated yet', in_progress: 'In progress', complete: 'Complete' } as const;
 
@@ -93,15 +94,13 @@ export default function AlbumPage() {
           <Cover uri={album.cover_url} title={album.title} artist={album.artist} size="100%" dimmed={myCopies.length > 0 && !haveItNow} />
         </View>
         <View style={{ flex: 1, minWidth: 240 }}>
-          <Text style={[s.body, { fontSize: 18, color: colors.text }]}>{album.artist}</Text>
+          <Text style={[s.body, { fontFamily: font.regular, fontSize: 18, color: colors.text }]}>{album.artist}</Text>
           <Text style={s.muted}>
             {album.year ?? 'Year unknown'} · {tracks.length} tracks{total ? ` · ${formatDuration(total)}` : ''}
           </Text>
 
           <View style={[s.row, { marginTop: spacing.md, gap: spacing.md }]}>
-            <Text accessibilityLabel={`Album rating ${formatAlbumRating(progress.rating)}`} style={{ color: progress.status === 'complete' ? colors.accent : colors.textMuted, fontSize: 44, fontWeight: '800', letterSpacing: -1 }}>
-              {formatAlbumRating(progress.rating)}
-            </Text>
+            <ScoreSticker rating={progress.rating} complete={progress.status === 'complete'} size={92} />
             <View>
               <Pill label={STATUS_LABEL[progress.status]} tone={progress.status === 'complete' ? 'success' : progress.status === 'in_progress' ? 'accent' : 'muted'} />
               <Text style={[s.faint, { marginTop: 4 }]}>
@@ -168,9 +167,9 @@ export default function AlbumPage() {
               accessibilityState={{ expanded: open }}
               onPress={() => setOpenTrack(open ? null : track.id)}
               style={[s.rowBetween, { paddingVertical: 12, opacity: interlude ? 0.45 : 1 }]}>
-              <Text style={{ color: colors.textFaint, width: 26, fontSize: 14 }}>{index + 1}</Text>
+              <Text style={{ color: colors.textFaint, width: 26, fontSize: 14, fontFamily: font.regular }}>{index + 1}</Text>
               <View style={{ flex: 1 }}>
-                <Text style={[s.body, { fontWeight: '600' }]}>{track.title}</Text>
+                <Text style={[s.body, { fontFamily: font.semibold }]}>{track.title}</Text>
                 <Text style={s.faint}>
                   {formatDuration(track.length_ms)}
                   {interlude ? ' · Interlude, not counted' : ''}
@@ -180,10 +179,10 @@ export default function AlbumPage() {
                 <Text style={s.faint}>Interlude</Text>
               ) : mark?.rating != null ? (
                 <View style={{ minWidth: 52, paddingVertical: 4, borderRadius: radius.sm, backgroundColor: colors.surfaceRaised, alignItems: 'center' }}>
-                  <Text style={{ color: colors.accent, fontSize: 16, fontWeight: '800' }}>{formatTrackRating(mark.rating)}</Text>
+                  <Text style={{ color: colors.accent, fontSize: 16, fontFamily: font.display }}>{formatTrackRating(mark.rating)}</Text>
                 </View>
               ) : (
-                <Text style={{ color: canRate ? colors.accent : colors.textFaint, fontSize: 13, fontWeight: '700' }}>{canRate ? 'Rate' : '-'}</Text>
+                <Text style={{ color: canRate ? colors.accent : colors.textFaint, fontSize: 13, fontFamily: font.bold }}>{canRate ? 'Rate' : '-'}</Text>
               )}
             </Pressable>
 
@@ -231,7 +230,7 @@ export default function AlbumPage() {
               <View key={copy.copy_id} style={s.listRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={[s.body, copy.lent_to ? { color: colors.textMuted } : null]}>{copy.pressing_note || 'My copy'}</Text>
-                  <Text style={copy.lent_to ? { color: colors.accent, fontSize: 13 } : s.faint}>
+                  <Text style={copy.lent_to ? { color: colors.accent, fontSize: 13, fontFamily: font.regular } : s.faint}>
                     {copy.lent_to ? `Lent to ${copy.lent_to_name}` : `Added ${new Date(copy.added_at).toLocaleDateString()}`}
                   </Text>
                 </View>
@@ -271,7 +270,7 @@ export default function AlbumPage() {
                   <View key={copy.copy_id} style={s.listRow}>
                     <View style={{ flex: 1 }}>
                       <Text style={s.body}>{copy.owner_name}'s copy{copy.pressing_note ? ` · ${copy.pressing_note}` : ''}</Text>
-                      {copy.lent_to ? <Text style={{ color: colors.accent, fontSize: 13 }}>With {copy.lent_to === me ? 'you' : copy.lent_to_name}</Text> : null}
+                      {copy.lent_to ? <Text style={{ color: colors.accent, fontSize: 13, fontFamily: font.regular }}>With {copy.lent_to === me ? 'you' : copy.lent_to_name}</Text> : null}
                     </View>
                     {copy.lent_to ? null : asked ? (
                       <Pill label="Asked, waiting" tone="accent" />
@@ -300,7 +299,7 @@ export default function AlbumPage() {
                 style={s.listRow}>
                 <Text style={[s.body, { flex: 1 }]}>{name}</Text>
                 {score.status === 'in_progress' ? <Text style={s.faint}>In progress</Text> : null}
-                <Text style={{ color: score.status === 'complete' ? colors.accent : colors.textMuted, fontSize: 17, fontWeight: '800' }}>{formatAlbumRating(score.rating)}</Text>
+                <Text style={{ color: score.status === 'complete' ? colors.accent : colors.textMuted, fontSize: 17, fontFamily: font.display }}>{formatAlbumRating(score.rating)}</Text>
               </Pressable>
             );
           })}

@@ -8,15 +8,15 @@ Pricing, collection value, and resale are not part of Crate.
 
 | Area | What you can do |
 |---|---|
-| Accounts | Each person signs up with their own email and password |
+| Accounts | Each person signs up with their own email and password, and can reset a forgotten password by email |
 | Adding records | Search by artist and album, pick the right result (Original album, Live, Deluxe, Compilation), preview exactly what will be saved, or enter an album by hand |
 | Duplicates | "The Dark Side of the Moon" and "Dark Side of the Moon" are caught as the same album. A second copy is only added as another pressing |
 | Collection | A grid of covers, an album page with tracklist and ratings, soft removal that keeps history |
 | Ratings | 1.0 to 10.0 in 0.1 steps per track, personal interludes, In progress and Complete |
 | Ranking | Complete albums, best first. Albums rated while borrowed stay after the record goes back |
-| Family | Create a group, share a join code, see everyone's records, compare two rankings side by side |
+| Family | Create a group, share a join code, see everyone's records, compare two rankings side by side. The person who runs the group can make a new code and remove a member |
 | Borrowing | Ask, approve or decline, greyed out while lent, in-app notifications and reminders |
-| Wishlist | Per person, cleared automatically when you add a copy, with gift claims hidden from the wisher |
+| Wishlist | Per person, cleared automatically when you add a copy, with gift claims hidden from the wisher, which can be marked bought |
 | Listening | Now playing with a "probably playing" track, logging past listens, all-time stats, yearly recap |
 | Play next | Suggestions from records you have right now, with moods |
 | Song details | Credits and background per track, and a link out for lyrics |
@@ -52,7 +52,9 @@ cp .env.example .env
 
 ### 2. Create the database tables
 
-In the Supabase dashboard, open the SQL Editor. For each file in `supabase/migrations/`, in number order (`0001` to `0006`), paste the whole file and run it. Each one should finish with "Success".
+In the Supabase dashboard, open the SQL Editor, paste the whole of `supabase/setup.sql`, and run it once. It should finish with "Success". That file is every migration joined in order.
+
+If the project already has Crate's tables from an earlier version, do not run `setup.sql` again. Run only the numbered files in `supabase/migrations/` that you have not applied yet, in order.
 
 If you use the Supabase CLI instead, `supabase db push` applies the same files.
 
@@ -60,7 +62,11 @@ If you use the Supabase CLI instead, `supabase db push` applies the same files.
 
 By default Supabase emails a confirmation link to each new account. That works with Crate: after signing up, confirm by email, then sign in. For a family app you may prefer to turn "Confirm email" off in the dashboard under Authentication, in the email provider settings, so accounts work right away.
 
-### 4. Run it
+### 4. Allow password reset links
+
+In the dashboard under Authentication, in URL Configuration, set **Site URL** to where the app runs (`http://localhost:8081` while developing) and add the same address under **Redirect URLs**. "Forgot your password?" emails a link that returns there.
+
+### 5. Run it
 
 ```bash
 npm run web
@@ -76,6 +82,7 @@ npm run web
 | `npm run typecheck` | Check TypeScript types |
 | `npm run build:web` | Build the static web app into `dist/` |
 | `npm run local-backend` | Start a local stand-in for Supabase (see below) |
+| `npm run db:bundle` | Rebuild `supabase/setup.sql` from the migrations |
 
 ## Project layout
 
@@ -120,12 +127,16 @@ tools/
 | `0004` | Wishlists and gift claims |
 | `0005` | Listens and now playing |
 | `0006` | Exactly which tables, columns and actions the app may use |
+| `0007` | Safe leaving and removing of members, group admin, new join codes, a limit on wrong codes, catalog privacy |
+| `0008` | Ratings refused off the 0.1 step, pressing note for a second copy, one listen per Play, bought gift claims |
+
+`supabase/setup.sql` is all of them in one file. After changing a migration run `npm run db:bundle`; a test fails if it is out of date.
 
 ## How the rules are enforced
 
 - **Per person.** Ratings, interludes, listens and wishlists carry their owner's ID, and policies only let you write your own.
 - **Family visibility.** You can read another person's records, ratings, wishlist and listens only if you share a family group.
-- **Gift claims.** Claims sit in their own table. Its read policy excludes the person the gift is for, so on your own wishlist the claim columns always come back empty. Claims are created through one database function that refuses the wisher, they can be canceled by the person who made them, and they stop counting one month after they are made.
+- **Gift claims.** Claims sit in their own table. Its read policy excludes the person the gift is for, so on your own wishlist the claim columns always come back empty. Claims are created through one database function that refuses the wisher, they can be canceled by the person who made them, and they stop counting one month after they are made unless the claimer marks them bought.
 - **Borrowing.** Requests, approvals and returns go through database functions. A record can be out with one person at a time and cannot be removed while it is out.
 - **History.** Removing a record sets `removed_at`. Rankings are built from ratings, not ownership, so removed and returned records keep their place.
 
@@ -144,6 +155,7 @@ It is a development tool only. Passwords are stored in plain text and tokens are
 - **Reminders appear when someone opens the app.** There is no background job in this version. A loan out for 14 days produces a reminder for both people, at most once a week.
 - **Moods are approximate.** They use MusicBrainz genres, which are crowd-sourced. Manually entered albums have no genres, so they only appear under Surprise me, Old favorites, Rediscover and Needs a rating.
 - **Now playing is an estimate.** It uses track lengths and ignores the time it takes to flip the record.
+- **Leaving a group needs records returned first.** Nobody can leave or be removed while they have a record out on loan in either direction.
 - **One family group per person.** Friends groups would need the one-group rule in migration `0001` lifted.
 - **Manual albums have no cover art.**
 - **The first person to add an album sets its tracklist** for the whole family, because an album is shared.

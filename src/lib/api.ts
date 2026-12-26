@@ -53,6 +53,7 @@ export interface WishlistRow {
   year: number | null; cover_url: string | null; note: string | null; added_at: string;
   /** Always null on your own wishlist: the database hides claims from the wisher. */
   claim_id: string | null; claimer_id: string | null; claimer_name: string | null; claim_expires_at: string | null;
+  claim_bought_at: string | null;
 }
 export interface ListenRow {
   listen_id: string; user_id: string; album_id: string; title: string; artist: string; year: number | null;
@@ -76,6 +77,14 @@ const FRIENDLY: Record<string, string> = {
   wishlist_item_not_found: 'That wishlist item is no longer there.',
   already_claimed: 'Someone is already getting this one.',
   tracks_required: 'An album needs at least one track.',
+  loans_still_out: 'A record is still out on loan. Mark borrowed and lent records as returned first.',
+  not_group_admin: 'Only the person who runs the family group can do that.',
+  cannot_remove_yourself: 'To leave the group yourself, use Leave family group.',
+  member_not_found: 'That person is not in your family group.',
+  too_many_attempts: 'Too many wrong codes. Wait 15 minutes and try again.',
+  pressing_note_required: 'You already have this album. Say which pressing the new copy is.',
+  album_not_found: 'That album is no longer in Crate.',
+  rating_on_tenth_step: 'Ratings go in steps of 0.1.',
 };
 
 function describe(error: PostgrestError): string {
@@ -116,15 +125,28 @@ export const listProfiles = async () =>
   unwrap<Profile[]>(await db().from('profiles').select('*').order('display_name'));
 
 export const createGroup = async (name: string) => unwrap<Group>(await db().rpc('create_group', { p_name: name }));
-export const joinGroup = async (code: string) => unwrap<Group>(await db().rpc('join_group', { p_code: code }));
+/** Joins by code. A wrong code comes back empty (the database counts wrong guesses). */
+export async function joinGroup(code: string): Promise<Group> {
+  const group = unwrap<Group | null>(await db().rpc('join_group', { p_code: code }));
+  if (!group?.id) throw new Error(FRIENDLY.invalid_join_code);
+  return group;
+}
+
+/** The user ID of whoever runs my family group, or null when I am not in one. */
+export const getMyGroupAdmin = async () => unwrap<string | null>(await db().rpc('my_group_admin'));
+export const rotateJoinCode = async () => unwrap<Group>(await db().rpc('rotate_join_code'));
+export const removeMember = async (userId: string) => ok(await db().rpc('remove_member', { p_user: userId }));
 export const leaveGroup = async () => ok(await db().rpc('leave_group'));
 
 // ----------------------------------------------------------------- catalog
+// Who added an album is not readable by the app, so the columns are named.
+const ALBUM_COLUMNS = 'id,mbid,title,artist,year,cover_url,genres,is_manual';
+
 export const getAlbum = async (id: string) =>
-  unwrap<Album | null>(await db().from('albums').select('*').eq('id', id).maybeSingle());
+  unwrap<Album | null>(await db().from('albums').select(ALBUM_COLUMNS).eq('id', id).maybeSingle());
 
 export const findAlbumByMbid = async (mbid: string) =>
-  unwrap<Album | null>(await db().from('albums').select('*').eq('mbid', mbid).maybeSingle());
+  unwrap<Album | null>(await db().from('albums').select(ALBUM_COLUMNS).eq('mbid', mbid).maybeSingle());
 
 export const getTracks = async (albumId: string) =>
   unwrap<Track[]>(await db().from('tracks').select('*').eq('album_id', albumId).order('disc').order('position'));
@@ -156,8 +178,9 @@ export const listCopiesOfAlbum = async (albumId: string) =>
 export const listOwnedAlbums = async (ownerId: string) =>
   unwrap<OwnedAlbum[]>(await db().from('owned_albums').select('*').eq('owner_id', ownerId));
 
+/** Adds a copy. Another copy of an album you already have needs a pressing note. */
 export const addCopy = async (albumId: string, pressingNote: string | null) =>
-  ok(await db().from('copies').insert({ album_id: albumId, pressing_note: pressingNote?.trim() || null }));
+  ok(await db().rpc('add_copy', { p_album: albumId, p_note: pressingNote?.trim() || null }));
 
 /** Soft delete: the record leaves the collection but ratings and listens stay. */
 export const removeCopy = async (copyId: string) =>
@@ -225,11 +248,22 @@ export async function listWishlist(userId?: string) {
 export const addToWishlist = async (albumId: string) => ok(await db().from('wishlist_items').insert({ album_id: albumId }));
 export const removeFromWishlist = async (itemId: string) => ok(await db().from('wishlist_items').delete().eq('id', itemId));
 export const claimWishlistItem = async (itemId: string) => ok(await db().rpc('claim_wishlist_item', { p_item: itemId }));
+/** Marks my claim as bought, which stops it expiring after a month. */
+export const markClaimBought = async (claimId: string) => ok(await db().rpc('mark_claim_bought', { p_claim: claimId }));
 export const cancelClaim = async (claimId: string) => ok(await db().from('wishlist_claims').delete().eq('id', claimId));
 
 // --------------------------------------------------------------- listening
 export const listListens = async (userId: string) =>
   unwrap<ListenRow[]>(await db().from('listen_log').select('*').eq('user_id', userId).order('listened_at', { ascending: false }));
+
+/** My open now-playing session, if any. */
+export async function getOpenSession(userId: string): Promise<ListenRow | null> {
+  const rows = unwrap<ListenRow[]>(
+    await db().from('listen_log').select('*').eq('user_id', userId).eq('source', 'now_playing').is('ended_at', null)
+      .order('listened_at', { ascending: false }).limit(1),
+  );
+  return rows[0] ?? null;
+}
 
 /** Starts a now-playing session and counts one listen for the album. */
 export const startListening = async (albumId: string) => ok(await db().rpc('start_listening', { p_album: albumId }));

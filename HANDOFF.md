@@ -1,6 +1,6 @@
 # Crate handoff
 
-Written 2026-11-16 at the end of the first build session. Everything described here is on the `crate-build` branch, open as pull request #2 against `main`. `main` holds only a one-line README. Pull request #1 (phase 1 only) was closed as superseded.
+Written 2026-11-16 at the end of the first build session and updated 2026-12-25 after the second (group safety, database rules, password reset, and a visual pass). Everything described here is on the `crate-build` branch, open as pull request #2 against `main`. `main` holds only a one-line README. Pull request #1 (phase 1 only) was closed as superseded.
 
 Read `CLAUDE.md` too. It holds the working rules (no secrets in code, no pushes to `main`, and so on) and a decision log with the reason for each choice.
 
@@ -49,9 +49,10 @@ Expo inlines these at start-up, so restart the dev server after editing `.env`. 
 
 1. Create a new project at supabase.com.
 2. In the project's API settings, copy the **Project URL** into `EXPO_PUBLIC_SUPABASE_URL` and the **anon** (publishable) key into `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
-3. In the SQL Editor, run each file in `supabase/migrations/` in number order, `0001` to `0006`, one at a time. Each should report success. (`supabase db push` with the Supabase CLI does the same.)
+3. In the SQL Editor, paste all of `supabase/setup.sql` and run it once. It is every migration (`0001` to `0008`) joined in order. (`supabase db push` with the Supabase CLI does the same from the numbered files.)
 4. Under Authentication, in the Email provider settings, turn off "Confirm email" so family accounts work immediately. If you leave it on, new users must click the emailed link before signing in, and the link's redirect goes to the project's Site URL, which you would also need to set.
-5. Start it: `npm run web`.
+5. Under Authentication, in URL Configuration, set Site URL to where the app runs (`http://localhost:8081` in development) and add it to Redirect URLs, so password reset links come back to the app.
+6. Start it: `npm run web`.
 
 **This path has never been run.** All testing so far used PGlite and the local backend. See section 6.
 
@@ -59,7 +60,7 @@ Expo inlines these at start-up, so restart the dev server after editing `.env`. 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 148 tests: 104 for logic modules in `src/domain/`, 44 database rule tests in `tests/db/` |
+| `npm test` | 166 tests: 104 for logic modules in `src/domain/`, 62 database tests in `tests/db/` |
 | `npm run typecheck` | TypeScript, strict |
 | `npm run build:web` | Static web build into `dist/` |
 | `python3 tools/e2e/run.py` | Browser walk-through as two people (setup below) |
@@ -68,7 +69,7 @@ The end-to-end script needs Python with Playwright, Chrome (path in `CHROME`, de
 
 ```bash
 EXPO_PUBLIC_SUPABASE_URL=http://localhost:54321 EXPO_PUBLIC_SUPABASE_ANON_KEY=local npm run build:web
-npm run local-backend &            # start it fresh for each run
+npm run local-backend > /tmp/backend.log 2>&1 &   # fresh for each run; the script reads reset links from this log
 npx serve dist -l 4173 -s &
 python3 tools/e2e/run.py           # screenshots go to /tmp/shots, or set SHOTS
 ```
@@ -103,7 +104,7 @@ src/domain/       Pure logic with tests beside it (ratings, normalize, duplicate
                   manualEntry, nowPlaying, stats, suggest, background)
 src/lib/          supabase.ts (client), api.ts (every database call), musicbrainz.ts (throttled fetch),
                   auth.tsx, useLoad.ts, ranking.ts
-supabase/migrations/   0001 to 0006
+supabase/migrations/   0001 to 0008, plus supabase/setup.sql (all of them in one file, generated)
 tests/db/         Database rule tests; tests/support/ has the PGlite setup and a Supabase stub
 tools/            local-backend/ and e2e/
 ```
@@ -164,6 +165,13 @@ Read: only people who share a group with the wisher **and are not the wisher**, 
 `id`, `user_id`, `album_id`, `listened_at`, `source` (`now_playing` or `manual`), `ended_at`, `created_at`. A check refuses `listened_at` more than a day in the future.
 Read: yourself and family. Insert and delete: your own. Update: only `ended_at` and `listened_at`, your own.
 
+**Added in 0007 and 0008.**
+- `join_attempts` (0007): wrong join codes per account, for the limit of 5 in 15 minutes. No policies and no grants; only `join_group` touches it.
+- `wishlist_claims.bought_at` (0008): set by `mark_claim_bought`, which also stops the claim expiring.
+- `track_marks.rating` is now `numeric(4,2)` with a check that it sits on a 0.1 step.
+- `albums.created_by` is no longer readable by the app (column grants).
+- Inserting into `copies` is no longer granted; copies are added through `add_copy`.
+
 ### Views
 
 All are `security_invoker`, so they apply the caller's policies.
@@ -181,7 +189,7 @@ All are `security_invoker`, so they apply the caller's policies.
 
 ### Database functions
 
-`create_group`, `join_group`, `leave_group`, `upsert_album`, `request_loan`, `decide_loan`, `return_loan`, `cancel_loan_request`, `refresh_loan_reminders`, `claim_wishlist_item`, `start_listening`. Helpers used by policies: `is_group_member`, `shares_group_with`, `can_rate_album`, `can_rate_track`, `can_see_claims_on`. Internal only (not callable by the app): `handle_new_user`, `generate_join_code`, `notify`, `my_name`, `loan_album_title`, and the trigger functions.
+`create_group`, `join_group` (returns null for a wrong code), `leave_group`, `remove_member`, `rotate_join_code`, `my_group_admin`, `add_copy`, `mark_claim_bought`, `upsert_album`, `request_loan`, `decide_loan`, `return_loan`, `cancel_loan_request`, `refresh_loan_reminders`, `claim_wishlist_item`, `start_listening`. Helpers used by policies: `is_group_member`, `shares_group_with`, `can_rate_album`, `can_rate_track`, `can_see_claims_on`. Internal only (not callable by the app): `handle_new_user`, `generate_join_code`, `notify`, `my_name`, `loan_album_title`, and the trigger functions.
 
 ---
 
@@ -212,7 +220,7 @@ All are `security_invoker`, so they apply the caller's policies.
 | Search by artist and album; Crate fills cover, year, full tracklist | Done and tested (live MusicBrainz checked separately in a browser) |
 | Results show original vs live, deluxe, remastered, compilation | Done, with a caveat: live and compilation come from MusicBrainz types; deluxe and remastered usually live inside the original's release group, so they show up in an edition picker on the confirm screen rather than as separate search results. A release group whose title says "Deluxe" or "Remastered" is labelled as such |
 | Shows exactly what it is about to add | Done and tested |
-| Already own it: says so, offers only "another pressing" | Done and tested in the app. **Not enforced in the database** (section 5) |
+| Already own it: says so, offers only "another pressing" | Done and tested, in the app and in the database (a second copy needs a pressing note) |
 | "The Dark Side of the Moon" equals "Dark Side of the Moon" | Done and tested |
 | Manual entry when not found | Done and tested. Manual albums get no cover and no genres |
 
@@ -228,7 +236,7 @@ All are `security_invoker`, so they apply the caller's policies.
 
 | Item | Status |
 |---|---|
-| 1.0 to 10.0 in 0.1 steps per track | Done and tested. The database rounds off-step values instead of refusing them (section 5) |
+| 1.0 to 10.0 in 0.1 steps per track | Done and tested. The database refuses values off the 0.1 step |
 | Personal interludes: greyed out, unrated, not counted | Done and tested |
 | Album rating = average of non-interlude tracks | Done and tested; app and database agree |
 | In progress until every non-interlude track is rated, then Complete | Done and tested |
@@ -267,14 +275,14 @@ All are `security_invoker`, so they apply the caller's policies.
 | Family can mark "I'm getting this" | Done and tested |
 | Claim never visible to the wisher | Done and tested in the database and in the browser. See section 5 for what this does not cover |
 | Claim can be canceled | Done and tested |
-| Expires after one month "if nothing happens" | Partly done. Every claim expires one month after it was made. There is no "bought" or "given" state, so nothing can "happen" to stop it expiring, and the claimer is not told when it expires |
+| Expires after one month "if nothing happens" | Done and tested. A claim expires one month after it is made unless the claimer marks it bought. The claimer is not told when it expires |
 
 ### Now playing and listening history
 
 | Item | Status |
 |---|---|
-| Tap to start; shows the probable current song from track lengths | Done and tested. Ignores time spent flipping the record. Shown on the Play tab only |
-| One listen per album, not per side | Done in the sense that there is no per-side listen. Tapping Play twice records two listens (section 5) |
+| Tap to start; shows the probable current song from track lengths | Done and tested. Ignores time spent flipping the record. Full card on the Play tab, a slim strip on the others |
+| One listen per album, not per side | Done and tested. Play twice within 20 minutes counts once |
 | Log a listen after the fact with a date | Done and tested. Typed as YYYY-MM-DD, no date picker |
 | Listens belong to the listener; borrowed plays count for the borrower | Done and tested |
 | All-time counts, most-listened record and artist, yearly recap that does not reset totals | Done and tested. Computed in the browser from all of a person's listens |
@@ -308,42 +316,37 @@ All are `security_invoker`, so they apply the caller's policies.
 
 ## 5. Rules from the description that are NOT fully enforced
 
-Each item below was confirmed against the real migrations unless it says otherwise.
+Each item was checked against the real migrations. Items fixed in the second session are listed at the end of this section so nobody goes looking for them.
 
 ### Who can see what
 
-1. **The album catalog is visible across families.** `albums` and `tracks` are readable by every signed-in user of the Supabase project, not just your family, including `albums.created_by` (a user id, not a name). Anyone who signs up can therefore see which albums exist in Crate and that some account added each one. They cannot see whose collection or wishlist an album is in.
+1. **The album catalog is visible across families.** `albums` and `tracks` are readable by every signed-in user of the Supabase project: which albums exist in Crate, not whose they are. Which account added an album is no longer readable.
 
-2. **Anyone can sign up, and the join code is the only gate to a family.** Sign-ups are open (Supabase default). Anyone given the code can join and immediately see the whole family's collections, ratings, wishlists, listening, and every gift claim except those on their own wishlist. Codes never expire or rotate, members cannot be removed, and `join_group` has no rate limit against guessing (about a billion possible codes).
+2. **Anyone can sign up, and the join code is the gate to a family.** Sign-ups are open (Supabase default). Anyone given the code can join and see the whole family's collections, ratings, wishlists, listening, and every gift claim except those on their own wishlist. The person who runs the group can now make a new code and remove a member, and an account gets 5 wrong codes per 15 minutes. That limit is per account, and accounts are free to create, so it slows guessing rather than stopping it (about a billion possible codes).
 
-3. **Gift claims: what is and is not covered.**
-   - Enforced: the wisher cannot read a claim on their own items through the claims table, the wishlist view, a count, an error message, or a notification. Claiming your own item fails exactly like claiming a missing one. Only the claimer can cancel. Outsiders see nothing. All tested.
-   - Not covered: the wisher can read claims on **other** members' wishlists, which is intended. If the wisher made a second account and joined the family with it, that account could see claims on the wisher's list. Nothing prevents this.
-   - Not covered: expiry is fixed at one month from creation (see section 4). Expired claim rows are not deleted; the policy hides them and a new claim replaces them.
+3. **Gift claims: what is not covered.** The wisher cannot read a claim on their own items by any route (table, view, count, error message, notification), including bought claims. Still true: if the wisher made a second account and joined the family with it, that account could see claims on the wisher's list.
 
-4. **Leaving a group does not clean anything up.** Confirmed:
-   - A borrower who leaves keeps the approved loan and **can still rate the album**, because `can_rate_album` only checks the loan.
-   - The owner's collection still marks the record as lent, but the borrower's name comes back empty, and the loan disappears from the owner's Family tab, because `loan_details` uses inner joins on profiles the owner can no longer read. The owner can still mark it returned from the album page.
-   - Claims made by the leaver stay in place and block others from claiming those items. Other members see them with an empty claimer name.
+### Data rules still enforced only in the app, or not at all
 
-### Data rules enforced only in the app
+4. **The catalog trusts the client.** `upsert_album` takes `album_key`, title, artist, year, genres and the tracklist from the caller. The first person in the whole project to add an album decides them for everyone, and there is no way to correct them.
 
-5. **Duplicate copies.** "Already own it" and "only offer a second copy if it is really another pressing" are checked in `SaveAlbumPanel`. The database accepts any number of copies of the same album from the same person, with or without a pressing note.
+5. **One canonical album per work is not guaranteed.** A manual entry and a later searched entry of the same album become two catalog rows. Each person's own duplicate check still catches it, but two family members can hold different album ids for the same record, which splits the shared collection and Compare.
 
-6. **Ratings in 0.1 steps.** `numeric(3,1)` rounds values like 7.25 to 7.3 instead of refusing them. The app only ever sends legal values.
+6. **Listens.** Anyone can log a listen of any album in the catalog, including records they neither own nor are borrowing. The future-date check allows up to one day ahead (the app refuses any future date). Play twice within 20 minutes counts once; after that a second Play on a still-open session counts again.
 
-7. **The catalog trusts the client.** `upsert_album` takes `album_key`, title, artist, year, genres and the tracklist from the caller. The first person in the whole project to add an album decides its tracklist, title spelling and year for everyone, and there is no way to correct them.
+7. **Rating after removal (stricter than the brief).** You cannot change or add ratings on an album once your copy is removed and you are not borrowing it. Existing ratings and ranking positions are kept.
 
-8. **One canonical album per work is not guaranteed.** If a manual entry of an album exists and someone later adds the same album by search, the catalog gets two rows for one work. Each person's own duplicate check still catches it, but two family members can end up with different album ids for the same record, which splits the shared collection and makes Compare treat them as different albums.
+8. **Reminders depend on someone opening the app.** No job runs on its own.
 
-9. **Listens.**
-   - Pressing Play now twice for the same album records two listens.
-   - Anyone can log a listen of any album in the catalog, including records they neither own nor are borrowing. The brief does not forbid this, but it is not checked.
-   - The future-date check allows up to one day ahead (the app refuses any future date).
+9. **A second copy needs a note, not proof.** The database requires a pressing note for another copy of an album you already have. It cannot know whether it really is a different pressing.
 
-10. **Rating after removal (stricter than the brief).** You cannot change or add ratings on an album once your copy is removed and you are not borrowing it. Existing ratings and ranking positions are kept. This is an interpretation, recorded in `CLAUDE.md`; loosen `can_rate_album` if the owner disagrees.
+### Fixed in the second session (with rule tests in `tests/db/safety.test.ts`)
 
-11. **Reminders depend on someone opening the app.** No job runs on its own.
+- Leaving a group: refused while a record is out in either direction; open requests are closed; claims by and on the leaver are dropped and claimers told; no more empty names.
+- A borrower who left could still rate: no longer possible, because they cannot leave mid-loan.
+- Duplicate copies, off-step ratings (7.25 is refused, not rounded), and double Play are now database rules.
+- Join codes can be rotated, members removed, wrong codes limited.
+- Gift claims can be marked bought, which stops the one-month expiry.
 
 ---
 
@@ -351,26 +354,25 @@ Each item below was confirmed against the real migrations unless it says otherwi
 
 ### Bugs
 
-- **Empty names after someone leaves the family.** Album page shows "Lent to null"; collection grid caption reads "With " with no name; the wishlist shows "null is getting this" for a claim made by someone who left. Cause in section 5, item 4.
-- **Loans with a former member vanish from the Family tab** (inner joins in `loan_details`).
-- **Notification badge only refreshes on navigation.** There is no realtime subscription.
-- **"Now playing" is only visible on the Play tab,** and an open session is closed silently when the Play tab next loads after the album should have ended (30 minutes after, or 3 hours if track lengths are missing).
-- **The end-to-end script must run against a freshly started local backend.** It failed once on a stale backend and passed on a fresh one.
+- **Notification badge and the now-playing strip only refresh on navigation.** There is no realtime subscription.
+- **An open now-playing session is closed silently** when the Play tab next loads after the album should have ended (30 minutes after, or 3 hours if track lengths are missing).
+- **The end-to-end script must run against a freshly started local backend.**
+- **Two date-dependent tests were wrong, not the code.** A claim made on a day when "one month later" is 31 days away failed a test that assumed 30. Fixed in the test; mentioned so the pattern is not repeated.
 
 ### Shortcuts and untested areas
 
-- **Never run against real Supabase.** Likely trouble spots: the `on_auth_user_created` trigger on `auth.users`, the email confirmation flow and its redirect, and any PostgREST behaviour the local backend imitates differently (error shapes, `upsert`, `maybeSingle`).
-- **Real covers never seen inside the app.** The end-to-end run blocked cover art. A browser check confirmed the Cover Art Archive URL for Rumours returns a 250 by 250 JPEG, and live MusicBrainz and Wikipedia responses matched the parsers.
-- **Web only.** iOS and Android were never built. `Linking.openURL` for Wikipedia and Genius links was not checked on any platform.
-- **No account basics:** no password reset, no email change, no account deletion, no sign-in rate limiting beyond Supabase's own.
+- **Never run against real Supabase.** Likely trouble spots: the `on_auth_user_created` trigger on `auth.users`, email confirmation and password reset emails and their redirect settings, what PostgREST returns for a function that returns a null row (`join_group` on a wrong code; the app treats null and an all-null object the same), and any other behaviour the local backend imitates differently.
+- **Password reset was tested only against the local backend,** which prints the link instead of emailing it. It is web only: the link returns to the page's own address.
+- **Real covers never seen inside the app.** The design was reviewed with generated stand-in images.
+- **Web only.** iOS and Android were never built. Custom fonts load through `expo-font`; on a font failure the app falls back to the system typeface.
+- **No account basics beyond reset:** no email change, no account deletion, no "change password" while signed in.
 - **No catalog editing:** no way to fix a tracklist, year, or cover, or add a cover to a manual album.
-- **No pagination.** Collections, listens and wishlists are loaded whole; stats are computed in the browser. Fine for a family, slow for large libraries. The album page loads all of your listens, loans and wishlist to draw one album.
+- **No pagination.** Collections, listens and wishlists are loaded whole; stats are computed in the browser.
 - **Song credits and background are fetched every time** and not cached.
-- **Stats use the viewer's time zone** to decide which year a listen belongs to.
-- **Artist stats group by the credit string,** so "Simon & Garfunkel" and "Paul Simon" are different artists.
-- **Linting is not set up.** There are `eslint-disable` comments but no ESLint config, and `npx expo lint` was never run.
-- **Package versions were pinned by hand** from `node_modules/expo/bundledNativeModules.json`, because `npx expo install` could not reach Expo's compatibility service from the build environment. `npx expo-doctor` has not been run. `npm audit` warnings were left alone.
-- **`tools/local-backend` is a partial imitation of Supabase:** only the filters, ordering, upserts and RPC calls the app uses. Keep client queries simple (plain filters, no nested selects) or extend it.
+- **Stats use the viewer's time zone** to decide which year a listen belongs to. **Artist stats group by the credit string.**
+- **Linting is not set up.** `npx expo-doctor` has not been run. Package versions were pinned by hand from `node_modules/expo/bundledNativeModules.json`.
+- **`tools/local-backend` is a partial imitation of Supabase:** only the filters, ordering, upserts, RPC calls and auth routes the app uses.
+- **Not hosted.** The app runs with `npm run web` on the developer's machine. There is no deployment.
 
 ---
 
@@ -378,14 +380,14 @@ Each item below was confirmed against the real migrations unless it says otherwi
 
 Each is sized for one session.
 
-1. **Run it on a real Supabase project and fix what breaks.** Create the project, apply `0001` to `0006`, turn off email confirmation, sign up two accounts, and go through the end-to-end script's steps by hand with live MusicBrainz and real covers. Fix any differences from the local backend, and note the result in the README. Nothing else should be trusted until this passes.
+1. **Run it on a real Supabase project and fix what breaks.** Create the project, run `supabase/setup.sql`, turn off email confirmation, set the Site URL, then go through the end-to-end script's steps by hand with two accounts, live MusicBrainz and real covers, including a password reset. Nothing else should be trusted until this passes. Needs the owner's Supabase account.
 
-2. **Make leaving a group safe.** In `leave_group`: decline the leaver's open requests and requests for their records, cancel their claims and the claims on their wishlist, and either return or block leaving with approved loans in either direction. Switch `loan_details` to left joins and show "a former member" instead of empty names. Add rule tests for each case.
+2. **Host it so the family can open it.** Build the web app (`npm run build:web`) and publish `dist/` to a static host (GitHub Pages, Netlify or Vercel), with the two `EXPO_PUBLIC_` values set as build variables by the owner. Add the hosted address to Supabase's Site URL and Redirect URLs. A single-page app needs every path to fall back to `index.html`.
 
-3. **Move the remaining data rules into the database.** Refuse off-step ratings (`rating * 10 = round(rating * 10)`). Add an `add_copy` function that requires a pressing note when you already have an active copy, and grant insert on `copies` only through it. Ignore a second `start_listening` for the same album while its session is still open. Add rule tests.
+3. **One canonical album per work.** When an album is added by search and a manual entry with the same `album_key` exists, attach the MusicBrainz id, cover and tracklist to the existing row instead of creating a second one (keeping track ids stable where titles match). Add rule tests.
 
-4. **Family group safety.** Let the group creator rotate the join code and remove a member (with the same cleanup as item 2), and slow down repeated failed `join_group` attempts. Hide `albums.created_by` from the app (column grants or a view).
+4. **Catalog corrections.** Let a person fix an album's year, cover and track titles or lengths for manual albums they added, through a function with rule tests. Decide with the owner who may correct searched albums.
 
-5. **Account recovery.** Add "Forgot password" on the sign-in screen using Supabase's reset email, and a page to set the new password. Document the Site URL and redirect settings in the README. This is the first thing a family member will need once real data exists.
+5. **Reminders without opening the app.** Move `refresh_loan_reminders` to a scheduled job (Supabase `pg_cron`), reminding all open loans, and add a realtime subscription or a short poll so the notification badge and now-playing strip update without navigating.
 
-After those: one canonical catalog row per work (merge manual entries into searched ones), catalog corrections, a "bought it" state for gift claims, a now-playing bar on every tab, and a background job for reminders.
+After those: account deletion and change password, a friends group alongside the family group, pagination for large collections, and native builds.

@@ -7,10 +7,19 @@
  * in the database, not the secrecy of this key.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
+
+/**
+ * True when the page was opened from a password reset link. Read here, at
+ * start-up, because the Supabase client consumes the link and announces it
+ * before any screen has had a chance to listen.
+ */
+export const openedFromRecoveryLink =
+  Platform.OS === 'web' && typeof window !== 'undefined' && /[#&?]type=recovery(&|$)/.test(window.location.hash + window.location.search);
 
 /** False until .env has both values. Screens use this to show setup help. */
 export const isSupabaseConfigured = url.length > 0 && anonKey.length > 0;
@@ -22,7 +31,8 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
         storage: AsyncStorage,
         autoRefreshToken: true,
         persistSession: true,
-        detectSessionInUrl: false,
+        // On the web, a password reset link returns to the app with a session in the URL.
+        detectSessionInUrl: Platform.OS === 'web',
       },
     })
   : null;

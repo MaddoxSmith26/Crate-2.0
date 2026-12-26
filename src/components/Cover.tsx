@@ -6,7 +6,7 @@ import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { Text, View, type DimensionValue } from 'react-native';
 
-import { colors, radius } from '@/theme/tokens';
+import { colors, font, radius } from '@/theme/tokens';
 
 // A few sleeve tints, picked by title so each placeholder is stable.
 const SLEEVES = ['#3B2F2A', '#2F3A33', '#2E3340', '#40302E', '#3A3528', '#33293A'];
@@ -40,11 +40,11 @@ export function Cover({
       ) : (
         <View style={{ flex: 1, padding: small ? 4 : 12, justifyContent: 'flex-end', borderWidth: 1, borderColor: colors.border, borderRadius: small ? radius.sm : radius.md }}>
           {small ? (
-            <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800' }}>{title.slice(0, 1).toUpperCase()}</Text>
+            <Text style={{ color: colors.text, fontSize: 16, fontFamily: font.display }}>{title.slice(0, 1).toUpperCase()}</Text>
           ) : (
             <>
-              <Text numberOfLines={3} style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>{title}</Text>
-              {artist ? <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 12, marginTop: 2 }}>{artist}</Text> : null}
+              <Text numberOfLines={3} style={{ color: colors.text, fontSize: 15, fontFamily: font.display }}>{title}</Text>
+              {artist ? <Text numberOfLines={1} style={{ color: colors.textMuted, fontFamily: font.regular, fontSize: 12, marginTop: 2 }}>{artist}</Text> : null}
             </>
           )}
         </View>

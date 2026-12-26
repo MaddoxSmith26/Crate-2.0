@@ -2,13 +2,14 @@ import { useRouter } from 'expo-router';
 import { Text, View } from 'react-native';
 
 import { AlbumRow } from '@/components/AlbumRow';
+import { ScoreSticker } from '@/components/ScoreSticker';
 import { Chip, Empty, ErrorNote, Loading, Screen, SectionTitle, styles as s } from '@/components/ui';
 import { formatAlbumRating } from '@/domain/ratings';
 import { listProfiles, listScores } from '@/lib/api';
 import { useUserId } from '@/lib/auth';
 import { rankScores } from '@/lib/ranking';
 import { useLoad } from '@/lib/useLoad';
-import { colors, spacing } from '@/theme/tokens';
+import { colors, font, spacing } from '@/theme/tokens';
 
 export default function Ranking() {
   const userId = useUserId();
@@ -47,7 +48,7 @@ export default function Ranking() {
             artist={item.artist}
             coverUrl={item.coverUrl}
             leading={String(item.rank)}
-            right={<Text style={{ color: colors.accent, fontSize: 20, fontWeight: '800' }}>{formatAlbumRating(item.rating)}</Text>}
+            right={<ScoreSticker rating={item.rating} complete size={46} />}
           />
         ))
       )}

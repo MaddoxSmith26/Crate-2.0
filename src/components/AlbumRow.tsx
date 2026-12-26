@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { colors } from '@/theme/tokens';
+import { colors, font } from '@/theme/tokens';
 
 import { Cover } from './Cover';
 import { styles as s } from './ui';
@@ -28,11 +28,11 @@ export function AlbumRow({
         onPress={() => router.push(href ?? `/album/${albumId}`)}
         style={[s.row, { flex: 1, gap: 12 }]}>
         {leading !== undefined ? (
-          <Text style={{ color: colors.accent, fontSize: 18, fontWeight: '800', width: 34, textAlign: 'right' }}>{leading}</Text>
+          <Text style={{ color: colors.accent, fontSize: 18, fontFamily: font.display, width: 34, textAlign: 'right' }}>{leading}</Text>
         ) : null}
         <Cover uri={coverUrl} title={title} size={52} />
         <View style={{ flex: 1 }}>
-          <Text numberOfLines={1} style={{ color: colors.text, fontSize: 15, fontWeight: '700' }}>{title}</Text>
+          <Text numberOfLines={1} style={{ color: colors.text, fontSize: 15, fontFamily: font.bold }}>{title}</Text>
           <Text numberOfLines={1} style={s.muted}>{artist}</Text>
           {detail ? <Text numberOfLines={1} style={s.faint}>{detail}</Text> : null}
         </View>

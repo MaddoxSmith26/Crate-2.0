@@ -1,20 +1,25 @@
+import { ArchivoNarrow_700Bold } from '@expo-google-fonts/archivo-narrow/700Bold';
+import { Archivo_400Regular } from '@expo-google-fonts/archivo/400Regular';
+import { Archivo_600SemiBold } from '@expo-google-fonts/archivo/600SemiBold';
+import { Archivo_700Bold } from '@expo-google-fonts/archivo/700Bold';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { ResetPassword } from '@/components/ResetPassword';
 import { Card, Loading, Screen, styles as s } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { isSupabaseConfigured } from '@/lib/supabase';
-import { colors, spacing } from '@/theme/tokens';
+import { colors, spacing, font } from '@/theme/tokens';
 
 /** Shown until the Supabase keys are in .env. */
 function SetupScreen() {
   return (
     <Screen>
       <View style={{ maxWidth: 560, width: '100%', alignSelf: 'center', paddingTop: spacing.xl }}>
-        <Text style={[s.label, { color: colors.accent }]}>Setup</Text>
-        <Text style={[s.title, { fontSize: 40 }]}>Crate</Text>
+        <Text style={[s.title, { fontFamily: font.regular, fontSize: 52, lineHeight: 54 }]}>Crate</Text>
         <Text style={[s.muted, { marginBottom: spacing.lg }]}>A home for the family record collection.</Text>
         <Card>
           <Text style={s.heading}>Supabase keys not set yet</Text>
@@ -32,7 +37,7 @@ function SetupScreen() {
  * else. When a guard turns false the router leaves those screens by itself.
  */
 function Gate() {
-  const { loading, session } = useAuth();
+  const { loading, session, recovering } = useAuth();
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.background, justifyContent: 'center' }}>
@@ -40,6 +45,8 @@ function Gate() {
       </View>
     );
   }
+  // Arrived from a password reset link: nothing else until a new password is set.
+  if (session && recovering) return <ResetPassword />;
   const signedIn = session !== null;
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, animation: 'fade' }}>
@@ -62,6 +69,9 @@ function Gate() {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({ Archivo_400Regular, Archivo_600SemiBold, Archivo_700Bold, ArchivoNarrow_700Bold });
+  // If a font fails to load the app still opens, in the system typeface.
+  if (!fontsLoaded && !fontError) return <View style={{ flex: 1, backgroundColor: colors.background }} />;
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />

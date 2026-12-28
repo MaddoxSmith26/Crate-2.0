@@ -47,7 +47,7 @@ export default function Member() {
 
   return (
     <Screen>
-      <PageHeader title={name} subtitle={`${tiles.length} album${tiles.length === 1 ? '' : 's'} · ${ranking.length} ranked`} right={<Button label="Compare with mine" small onPress={() => router.push(`/compare?with=${id}`)} />} />
+      <PageHeader title={name} subtitle={`${tiles.length} album${tiles.length === 1 ? '' : 's'}, ${ranking.length} ranked`} right={<Button label="Compare with mine" small onPress={() => router.push(`/compare?with=${id}`)} />} />
 
       <SectionTitle>{name}'s ranking</SectionTitle>
       {ranking.length === 0 ? <Text style={s.muted}>Nothing fully rated yet.</Text> : null}

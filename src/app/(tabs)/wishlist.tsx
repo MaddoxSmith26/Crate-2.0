@@ -19,7 +19,7 @@ export default function Wishlist() {
   const { busy, error, run } = useAction();
   const { data, error: loadError, loading, reload } = useLoad(() => listWishlist(), [userId]);
 
-  if (loading) return <Screen><Loading /></Screen>;
+  if (loading) return <Screen narrow><Loading /></Screen>;
   const rows = data ?? [];
   const mine = rows.filter((r) => r.user_id === userId);
   const byMember = new Map<string, WishlistRow[]>();
@@ -30,7 +30,7 @@ export default function Wishlist() {
   const act = (action: () => Promise<void>) => run(async () => { await action(); await reload(); });
 
   return (
-    <Screen>
+    <Screen narrow>
       <View style={[s.rowBetween, { marginBottom: spacing.sm }]}>
         <Text style={s.title}>My wishlist</Text>
         <Button label="Add an album" kind="primary" small onPress={() => router.push('/add?to=wishlist')} />

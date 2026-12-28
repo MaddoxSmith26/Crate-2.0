@@ -29,7 +29,7 @@ export default function Family() {
     async () => ({ group: await getMyGroup(), profiles: await listProfiles(), loans: await listLoans(), adminId: await getMyGroupAdmin() }),
     [userId],
   );
-  if (loading) return <Screen><Loading /></Screen>;
+  if (loading) return <Screen narrow><Loading /></Screen>;
 
   const group = data?.group ?? null;
   const profiles = data?.profiles ?? [];
@@ -47,7 +47,7 @@ export default function Family() {
   };
 
   return (
-    <Screen>
+    <Screen narrow>
       <ErrorNote message={error ?? loadError} />
 
       {group ? (
@@ -55,7 +55,7 @@ export default function Family() {
           <Text style={s.title}>{group.name}</Text>
           <Card style={{ marginTop: spacing.sm }}>
             <Text style={s.label}>Join code</Text>
-            <Text selectable accessibilityLabel={`Join code ${group.join_code.split('').join(' ')}`} style={{ color: colors.accent, fontSize: 34, fontFamily: font.display, letterSpacing: 6 }}>
+            <Text selectable accessibilityLabel={`Join code ${group.join_code.split('').join(' ')}`} style={{ color: colors.text, fontSize: 34, fontFamily: font.display, letterSpacing: 6 }}>
               {group.join_code}
             </Text>
             <Text style={s.muted}>Give this code to family members. They create an account, then enter it here.</Text>
@@ -82,7 +82,7 @@ export default function Family() {
                 onPress={() => router.push(`/member/${p.id}`)}
                 style={[s.row, { flex: 1, gap: spacing.md }]}>
                 <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ color: colors.accent, fontFamily: font.display, fontSize: 18 }}>{p.display_name.slice(0, 1).toUpperCase()}</Text>
+                  <Text style={{ color: colors.text, fontFamily: font.display, fontSize: 18 }}>{p.display_name.slice(0, 1).toUpperCase()}</Text>
                 </View>
                 <Text style={[s.body, { flex: 1, fontFamily: font.semibold }]}>
                   {p.display_name}

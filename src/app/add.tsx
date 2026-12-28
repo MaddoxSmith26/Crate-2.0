@@ -4,7 +4,7 @@
  */
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 
 import { Cover } from '@/components/Cover';
 import { SaveAlbumPanel, type AlbumDraft } from '@/components/SaveAlbumPanel';
@@ -13,16 +13,16 @@ import { pickDefaultEdition, resultBadge, type AlbumSearchResult, type Edition, 
 import { findAlbumByMbid, getTracks, type NewTrack } from '@/lib/api';
 import { loadEditions, loadGenres, loadTracklist, searchAlbums } from '@/lib/musicbrainz';
 import { useAction } from '@/lib/useLoad';
-import { colors, font, spacing } from '@/theme/tokens';
+import { colors, font, spacing, wideFrom } from '@/theme/tokens';
 
 const toNewTracks = (tracks: ParsedTrack[]): NewTrack[] =>
   tracks.map((t) => ({ disc: t.disc, position: t.position, title: t.title, length_ms: t.lengthMs, recording_mbid: t.recordingMbid }));
 
-/** A short, distinct label for an edition, e.g. "1977 · US · 12" Vinyl · 11 tracks". */
+/** A short, distinct label for an edition, e.g. "1977, US, 12" Vinyl, 11 tracks". */
 function editionLabel(edition: Edition): string {
   return [edition.year ?? 'No date', edition.country, edition.format, `${edition.trackCount} tracks`, edition.disambiguation]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
 }
 
 /** Keeps one edition per distinct label, default first, at most `limit`. */
@@ -47,6 +47,7 @@ function Confirm({ result, target }: { result: AlbumSearchResult; target: 'colle
   const [edition, setEdition] = useState<Edition | null>(null);
   const [status, setStatus] = useState('Looking up the album');
   const [error, setError] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
 
   const base = { mbid: result.mbid, title: result.title, artist: result.artist, year: result.year, coverUrl: result.coverUrl, loadGenres: () => loadGenres(result.mbid) };
 
@@ -101,21 +102,24 @@ function Confirm({ result, target }: { result: AlbumSearchResult; target: 'colle
 
   return (
     <View>
+      <SaveAlbumPanel draft={draft} target={target} />
       {editions.length > 1 && edition ? (
         <View>
-          <SectionTitle>Tracklist from</SectionTitle>
-          <Text style={[s.muted, { marginBottom: spacing.sm }]}>
-            Crate starts with the earliest official edition. Pick another if your tracklist is different.
-          </Text>
-          <View style={s.wrap}>
-            {editions.map((item) => (
-              <Chip key={item.releaseId} label={editionLabel(item)} selected={item.releaseId === edition.releaseId} onPress={() => switchEdition(item)} />
-            ))}
+          <SectionTitle>Is this your tracklist?</SectionTitle>
+          <View style={[s.wrap, { alignItems: 'center' }]}>
+            <Text style={s.muted}>Taken from {editionLabel(edition)}.</Text>
+            <Button label={choosing ? 'Done' : 'Use another edition'} small onPress={() => setChoosing(!choosing)} />
           </View>
+          {choosing ? (
+            <View style={{ marginTop: 12, gap: 4 }}>
+              {editions.map((item) => (
+                <Chip key={item.releaseId} label={editionLabel(item)} selected={item.releaseId === edition.releaseId} onPress={() => switchEdition(item)} />
+              ))}
+            </View>
+          ) : null}
           <ErrorNote message={error} />
         </View>
       ) : null}
-      <SaveAlbumPanel draft={draft} target={target} />
     </View>
   );
 }
@@ -124,6 +128,7 @@ export default function Add() {
   const params = useLocalSearchParams<{ to?: string }>();
   const target = params.to === 'wishlist' ? 'wishlist' : 'collection';
   const router = useRouter();
+  const wide = useWindowDimensions().width >= wideFrom;
   const [artist, setArtist] = useState('');
   const [title, setTitle] = useState('');
   const [results, setResults] = useState<AlbumSearchResult[] | null>(null);
@@ -139,7 +144,7 @@ export default function Add() {
   const manualHref = `/add-manual?to=${target}&artist=${encodeURIComponent(artist)}&title=${encodeURIComponent(title)}`;
 
   return (
-    <Screen>
+    <Screen narrow>
       <PageHeader
         title={target === 'wishlist' ? 'Add to wishlist' : 'Add a record'}
         subtitle="Search by artist and album. Crate fills in the cover, year and tracklist."
@@ -147,14 +152,20 @@ export default function Add() {
 
       {picked ? (
         <View>
-          <Button label="‹ Back to results" kind="ghost" small onPress={() => setPicked(null)} style={{ alignSelf: 'flex-start' }} />
+          <Button label="See other results" small onPress={() => setPicked(null)} style={{ alignSelf: 'flex-start' }} />
           <Confirm key={picked.mbid} result={picked} target={target} />
         </View>
       ) : (
         <View>
+          <View style={{ flexDirection: wide ? 'row' : 'column', columnGap: spacing.md }}>
+          <View style={{ flex: wide ? 1 : undefined }}>
           <Field label="Artist" value={artist} onChangeText={setArtist} placeholder="Fleetwood Mac" autoCapitalize="words" onSubmitEditing={() => canSearch && search()} />
+          </View>
+          <View style={{ flex: wide ? 1 : undefined }}>
           <Field label="Album title" value={title} onChangeText={setTitle} placeholder="Rumours" autoCapitalize="words" onSubmitEditing={() => canSearch && search()} />
-          <Button label="Search" kind="primary" onPress={search} disabled={!canSearch} busy={busy} />
+          </View>
+          </View>
+          <Button label="Search" kind="primary" onPress={search} disabled={!canSearch} busy={busy} style={{ alignSelf: wide ? 'flex-start' : 'stretch', minWidth: 140 }} />
           <ErrorNote message={error} />
 
           {results ? (
@@ -170,13 +181,13 @@ export default function Add() {
                     accessibilityLabel={`${result.title} by ${result.artist}, ${result.year ?? 'year unknown'}, ${resultBadge(result)}`}
                     onPress={() => setPicked(result)}
                     style={({ pressed }) => [s.listRow, { opacity: pressed ? 0.7 : 1 }]}>
-                    <Cover uri={result.coverUrl} title={result.title} size={64} />
+                    <Cover uri={result.coverUrl} title={result.title} size={72} />
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: colors.text, fontSize: 16, fontFamily: font.bold }}>{result.title}</Text>
+                      <Text style={{ color: colors.text, fontSize: 16, lineHeight: 22, fontFamily: font.semibold }}>{result.title}</Text>
                       <Text style={s.muted}>
-                        {result.artist} · {result.year ?? 'Year unknown'}
+                        {result.artist}, {result.year ?? 'year unknown'}
                       </Text>
-                      <View style={{ marginTop: 4 }}>
+                      <View>
                         <Pill label={resultBadge(result)} tone={result.isOriginalAlbum ? 'accent' : 'muted'} />
                       </View>
                     </View>

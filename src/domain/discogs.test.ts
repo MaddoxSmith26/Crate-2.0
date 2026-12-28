@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildMasterSearchUrl, buildReleaseUrl, buildVersionsUrl, describePressing, discogsReleasePage, filterPressings, isVinyl,
-  parseDiscogsInput, parseDiscogsLinks, parseMasterSearch, parseRelease, parseVersions, sortPressings, withToken,
+  describePressing, discogsReleasePage, filterPressings, isVinyl,
+  parseDiscogsInput, parseDiscogsLinks, parseMasterSearch, parseRelease, parseVersions, sortPressings,
 } from './discogs';
 
 // Fixtures follow the Discogs API v2 response shapes.
@@ -16,22 +16,9 @@ const versions = {
   ],
 };
 
-describe('URL builders', () => {
-  it('builds keyless version and release URLs', () => {
-    expect(buildVersionsUrl(24047)).toBe('https://api.discogs.com/masters/24047/versions?per_page=100&page=1&sort=released&sort_order=asc');
-    expect(buildVersionsUrl(24047, 2)).toContain('page=2');
-    expect(buildReleaseUrl(1234)).toBe('https://api.discogs.com/releases/1234');
+describe('discogsReleasePage', () => {
+  it('links to the public page', () => {
     expect(discogsReleasePage(1234)).toBe('https://www.discogs.com/release/1234');
-  });
-
-  it('adds a token only when there is one', () => {
-    const search = buildMasterSearchUrl('Fleetwood Mac', "Rumours & More");
-    expect(search).toContain('artist=Fleetwood%20Mac');
-    expect(search).toContain('release_title=Rumours%20%26%20More');
-    expect(withToken(search, 'abc')).toBe(`${search}&token=abc`);
-    expect(withToken(buildReleaseUrl(1), 'abc')).toBe('https://api.discogs.com/releases/1?token=abc');
-    expect(withToken(search, '')).toBe(search);
-    expect(withToken(search, null)).toBe(search);
   });
 });
 

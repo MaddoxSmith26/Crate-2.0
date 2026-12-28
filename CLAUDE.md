@@ -75,3 +75,6 @@ These come from the product brief. Enforce them in the database (Row Level Secur
 | 2026-12-26 | Crate reaches Discogs through the link MusicBrainz holds, or a pasted Discogs link; the token is optional and only adds search by name | Those calls need no account, so the app never requires a secret that would be public in a web build |
 | 2026-12-26 | Pressing details live on the copy; picking a pressing satisfies the "say which pressing" rule for a second copy | A pressing is a fact about one physical record, not about the album |
 | 2026-12-26 | Discogs images are not used | Covers already come from the Cover Art Archive with no key |
+| 2026-12-28 | Discogs calls go through the `discogs` Edge Function; replaces the 2026-12-26 "token is optional" decision | Tested live: Discogs returns 401 to every request without a token, and a token in the app would be public |
+| 2026-12-28 | Quieter interface: neutral graphite, off-white for selection, yellow only for the main action and finished scores, no divider cards; replaces the 2026-12-25 visual direction | The owner asked for a cleaner UI; dividers filled nearly half of a small collection's grid |
+| 2026-12-28 | Hosted on GitHub Pages from a `gh-pages` branch that holds only the build | Free, and publishing does not require merging or pushing to `main` |

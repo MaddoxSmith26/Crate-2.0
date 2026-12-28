@@ -10,7 +10,7 @@ import { Linking, Pressable, Text, View } from 'react-native';
 import {
   describePressing, discogsReleasePage, discogsSearchPage, filterPressings, parseDiscogsInput, type Pressing,
 } from '@/domain/discogs';
-import { discogsSearchEnabled, findMasterId, loadPressings, loadRelease } from '@/lib/discogs';
+import { findMasterId, loadPressings, loadRelease } from '@/lib/discogs';
 import { colors, font, spacing } from '@/theme/tokens';
 
 import { Button, Card, ErrorNote, Field, Loading, styles as s } from './ui';
@@ -124,7 +124,7 @@ export function PressingPicker({ album, value, onChange, onMasterFound }: Pressi
                 <Text style={[s.body, { fontFamily: font.semibold }]}>{describePressing(pressing)}</Text>
                 {pressing.format ? <Text style={s.muted}>{pressing.format}</Text> : null}
               </View>
-              <Text style={{ color: colors.accent, fontFamily: font.bold, fontSize: 13 }}>Pick</Text>
+              <Text style={{ color: colors.textMuted, fontFamily: font.semibold, fontSize: 13 }}>Pick</Text>
             </Pressable>
           ))}
           {matches.length === 0 ? <Text style={[s.muted, { paddingVertical: spacing.sm }]}>No pressing matches that. Try fewer words.</Text> : null}
@@ -132,10 +132,7 @@ export function PressingPicker({ album, value, onChange, onMasterFound }: Pressi
         </>
       ) : !error ? (
         <Text style={[s.muted, { marginBottom: spacing.sm }]}>
-          {album.mbid
-            ? 'MusicBrainz has no Discogs link for this album'
-            : 'This album was entered by hand, so there is no link to follow'}
-          {discogsSearchEnabled ? ', and a search by name found nothing.' : '.'} Find your pressing on Discogs and paste its link below.
+          Discogs has no match for this album by name. Find your pressing on Discogs and paste its link below.
         </Text>
       ) : null}
 

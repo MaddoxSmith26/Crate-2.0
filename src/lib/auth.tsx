@@ -68,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       recovering,
       requestPasswordReset: async (email) => {
         // The link comes back to wherever the app is running.
-        const redirectTo = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : undefined;
+        const redirectTo = Platform.OS === 'web' && typeof window !== 'undefined' ? `${window.location.origin}${process.env.EXPO_BASE_URL ?? ''}/` : undefined;
         const { error } = await supabase!.auth.resetPasswordForEmail(email.trim(), { redirectTo });
         if (error) throw new Error(error.message);
       },

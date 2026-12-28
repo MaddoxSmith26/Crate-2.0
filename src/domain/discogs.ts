@@ -9,11 +9,9 @@
  * - Discogs "master"  = a Crate album (all pressings of one work).
  * - Discogs "release" = one pressing. A Crate copy can point at one.
  *
- * This module does no network calls. Master versions and single releases can
- * be read without a Discogs account; searching needs a token.
+ * This module does no network calls. Discogs is reached through the
+ * "discogs" Edge Function, which holds the token.
  */
-
-const API = 'https://api.discogs.com';
 
 export interface Pressing {
   /** Discogs release ID. */
@@ -27,29 +25,9 @@ export interface Pressing {
 }
 
 // ------------------------------------------------------------ URL builders
-/** Every pressing of one album, oldest first. No token needed. */
-export function buildVersionsUrl(masterId: number, page = 1): string {
-  return `${API}/masters/${masterId}/versions?per_page=100&page=${page}&sort=released&sort_order=asc`;
-}
-
-/** One pressing. No token needed. */
-export function buildReleaseUrl(releaseId: number): string {
-  return `${API}/releases/${releaseId}`;
-}
-
-/** Finds the Discogs master for an album by name. Needs a token. */
-export function buildMasterSearchUrl(artist: string, title: string): string {
-  return `${API}/database/search?type=master&per_page=5&artist=${encodeURIComponent(artist)}&release_title=${encodeURIComponent(title)}`;
-}
-
 /** MusicBrainz album lookup that includes its links to other sites. */
 export function buildMusicBrainzLinksUrl(releaseGroupMbid: string): string {
   return `https://musicbrainz.org/ws/2/release-group/${encodeURIComponent(releaseGroupMbid)}?inc=url-rels&fmt=json`;
-}
-
-/** Adds a personal token to a Discogs API URL. */
-export function withToken(url: string, token: string | null | undefined): string {
-  return token ? `${url}${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}` : url;
 }
 
 /** The public Discogs page for a pressing. */

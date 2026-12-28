@@ -4,6 +4,15 @@ Written 2026-11-16 at the end of the first build session and updated 2026-12-25 
 
 Read `CLAUDE.md` too. It holds the working rules (no secrets in code, no pushes to `main`, and so on) and a decision log with the reason for each choice.
 
+**Update, 2026-12-28.** This section wins where the rest of the file disagrees.
+
+- Crate now runs on a real Supabase project: `setup.sql` applied cleanly, and sign-up works with email confirmation off.
+- Discogs was tested for real. Every endpoint returns 401 without a token, so the earlier "no token needed" design was wrong. The app now calls the Edge Function `supabase/functions/discogs`, which holds the token as the secret `DISCOGS_TOKEN`. `EXPO_PUBLIC_DISCOGS_TOKEN` is gone. Live Discogs responses with a token have still not been checked against the parsers.
+- MusicBrainz often answers 503 when busy. The client now retries up to three times with growing waits.
+- The app is published to the `gh-pages` branch with `npm run deploy:pages`.
+- The interface was simplified: neutral surfaces, navigation in the header on wide screens, search and sort in the collection, no letter divider cards.
+- Tests: 192, plus the 46-step browser walk-through.
+
 ---
 
 ## 1. Running it from scratch

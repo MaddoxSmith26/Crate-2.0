@@ -87,13 +87,13 @@ export function SaveAlbumPanel({ draft, target }: { draft: AlbumDraft; target: '
   return (
     <View>
       <SectionTitle>{target === 'wishlist' ? 'About to add to your wishlist' : 'About to add to your collection'}</SectionTitle>
-      <View style={{ flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap' }}>
-        <Cover uri={draft.coverUrl} title={draft.title} artist={draft.artist} size={150} />
+      <View style={{ flexDirection: 'row', gap: 20, flexWrap: 'wrap', alignItems: 'center' }}>
+        <Cover uri={draft.coverUrl} title={draft.title} artist={draft.artist} size={176} />
         <View style={{ flex: 1, minWidth: 180 }}>
           <Text style={s.title}>{draft.title}</Text>
           <Text style={[s.body, { color: colors.textMuted }]}>{draft.artist}</Text>
           <Text style={s.muted}>
-            {draft.year ?? 'Year unknown'} · {draft.tracks.length} tracks{total ? ` · ${formatDuration(total)}` : ''}
+            {[draft.year ?? 'Year unknown', `${draft.tracks.length} tracks`, total ? formatDuration(total) : null].filter(Boolean).join(', ')}
           </Text>
           {draft.existingAlbumId ? <Text style={[s.faint, { marginTop: spacing.xs }]}>Already in Crate's catalog, so its tracklist is set.</Text> : null}
         </View>

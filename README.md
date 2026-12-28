@@ -28,7 +28,7 @@ Pricing, collection value, and resale are not part of Crate.
 - **Supabase (auth and Postgres).** The "who can see what" rules live in the database as Row Level Security policies, so they hold even if the app has a bug. Schema changes are versioned SQL migrations.
 - **MusicBrainz** for search, release year, tracklists, genres and credits. It is free, needs no key, and its "release group" matches Crate's idea of an album: one work, however many pressings.
 - **Cover Art Archive** for covers. It is free, needs no key, and uses the same MusicBrainz IDs.
-- **Discogs** for the physical record: which pressing a copy is, with its label, catalogue number, year, country and format. MusicBrainz defines the album, Discogs describes the copy. No account is needed for most albums (see below).
+- **Discogs** for the physical record: which pressing a copy is, with its label, catalogue number, year, country and format. MusicBrainz defines the album, Discogs describes the copy. Its token lives in a Supabase Edge Function (see below).
 - **Wikipedia** for song background, with a link to the article.
 - **Vitest and PGlite** for tests. PGlite is a real Postgres that runs inside the test process, so the database rules are tested for real.
 
@@ -74,15 +74,21 @@ In the dashboard under Authentication, in URL Configuration, set **Site URL** to
 npm run web
 ```
 
-## Discogs (optional token)
+## Discogs (pressing details)
 
-Pressing details work with no Discogs account in two ways: Crate follows the Discogs link that MusicBrainz holds for most albums, and you can always paste a Discogs release link.
+Discogs refuses every request without a token, and a token must not be inside the app. So the app calls a small Supabase Edge Function that holds the token. Everything else in Crate works without this.
 
-A token only adds one thing: searching Discogs by name when an album has no link. To use one, create a free account at discogs.com, open Settings, then Developers, choose "Generate new token", and paste it into `EXPO_PUBLIC_DISCOGS_TOKEN` in `.env`.
+1. Create a token at https://www.discogs.com/settings/developers ("Generate new token").
+2. In Supabase, open Edge Functions, then Secrets, and add `DISCOGS_TOKEN` with the token as its value.
+3. In Edge Functions, choose "Deploy a new function", then "Via Editor". Name it exactly `discogs`, replace the sample code with the whole of `supabase/functions/discogs/index.ts`, and deploy.
 
-**Use a token only when running Crate on your own computer.** Values starting with `EXPO_PUBLIC_` are built into the app, so anyone who can open a hosted copy can read them, and a Discogs personal token acts as your Discogs account. Leave it empty for a hosted build.
+The function only answers signed-in Crate users and only makes three fixed read requests. Covers still come from the Cover Art Archive. Discogs images are not used.
 
-Covers still come from the Cover Art Archive. Discogs images are not used.
+## Putting it online
+
+`npm run deploy:pages` builds the app with the values in `.env` and publishes it to the `gh-pages` branch. Once, in the GitHub repository settings under Pages, choose "Deploy from a branch", `gh-pages`, `/ (root)`. The site is then at https://maddoxsmith26.github.io/Crate-2.0/.
+
+In Supabase, under Authentication, URL Configuration, add `https://maddoxsmith26.github.io/Crate-2.0/` to Redirect URLs and use it as the Site URL, so password reset links open the hosted app.
 
 ## Commands
 

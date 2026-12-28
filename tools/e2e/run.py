@@ -60,6 +60,8 @@ CREDITS = {"relations": [
 ]}
 WIKI = {"query": {"pages": {"1": {"title": "Dreams (Fleetwood Mac song)", "extract": "\"Dreams\" is a song by Fleetwood Mac from their album Rumours.", "fullurl": "https://en.wikipedia.org/wiki/Dreams_(Fleetwood_Mac_song)", "index": 1}}}}
 
+FN_CORS = {"access-control-allow-origin": "*", "access-control-allow-headers": "*"}
+
 def mock_network(context):
     def mb(route):
         url = route.request.url
@@ -74,11 +76,13 @@ def mock_network(context):
         route.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps(body))
     context.route("**/musicbrainz.org/**", mb)
     def discogs(route):
-        url = route.request.url
-        body = DISCOGS_VERSIONS if "/versions" in url else DISCOGS_RELEASE if "/releases/9003" in url else None
-        if body is None: return route.fulfill(status=404, body="{}")
-        route.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps(body))
-    context.route("**/api.discogs.com/**", discogs)
+        # The app must only ever ask the server function, never Discogs itself.
+        if route.request.method == "OPTIONS": return route.fulfill(status=200, headers=FN_CORS)
+        ask = json.loads(route.request.post_data)
+        body = DISCOGS_VERSIONS if ask["kind"] == "versions" else DISCOGS_RELEASE if ask["kind"] == "release" and ask["releaseId"] == 9003 else {"results": []}
+        route.fulfill(status=200, content_type="application/json", headers=FN_CORS, body=json.dumps(body))
+    context.route("**/functions/v1/discogs", discogs)
+    context.route("**/api.discogs.com/**", lambda r: (_ for _ in ()).throw(AssertionError("the app called Discogs directly")))
     context.route("**/coverartarchive.org/**", lambda r: r.fulfill(status=404, body=""))
     context.route("**/en.wikipedia.org/**", lambda r: r.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps(WIKI)))
 
@@ -154,9 +158,9 @@ def main():
         step(m, "search-results")
         first.click()
         sees(m, "About to add to your collection", 15000); sees(m, "Second Hand News"); sees(m, "Never Going Back Again"); gone(m, "Silver Springs")
-        sees(m, "1977 · 3 tracks"); step(m, "confirm-before-saving")
-        btn(m, "2013 · XE · CD · 4 tracks · deluxe edition").click(); sees(m, "Silver Springs")   # edition switch
-        btn(m, "1977 · US · 12\" Vinyl · 3 tracks").click(); m.wait_for_timeout(1500); gone(m, "Silver Springs")
+        sees(m, "1977, 3 tracks"); step(m, "confirm-before-saving")
+        btn(m, "Use another edition").click(); btn(m, "2013, XE, CD, 4 tracks, deluxe edition").click(); sees(m, "Silver Springs")   # edition switch
+        btn(m, "1977, US, 12\" Vinyl, 3 tracks").click(); m.wait_for_timeout(1500); gone(m, "Silver Springs")
         btn(m, "Find my pressing on Discogs").click(); sees(m, "4 pressings on Discogs", 15000); sees(m, "Warner Bros. Records, K 56344, 1977, UK")
         m.get_by_label("Narrow it down").fill("1977 us"); gone(m, "K 56344"); gone(m, "Reprise Records"); step(m, "pressing-picker")
         m.get_by_role("button", name=re.compile("^Warner Bros. Records, BSK 3010, 1977, US")).click()
@@ -170,9 +174,9 @@ def main():
         tab_check = m.goto(f"{APP}/ranking"); sees(m, "Nothing ranked yet"); sees(m, "In progress, not ranked yet"); step(m, "ranking-in-progress")
         m.go_back(); sees(m, "Tracks and my ratings")
         m.get_by_role("button", name=re.compile("^Track 2, Dreams")).click(); btn(m, "Mark as interlude").click()
-        sees(m, "Interlude, not counted"); m.get_by_role("button", name=re.compile("^Track 2, Dreams")).click()
+        sees(m, "An interlude has no rating"); m.get_by_role("button", name=re.compile("^Track 2, Dreams")).click()
         rate(m, "Never Going Back Again", 8)
-        sees(m, "Complete"); sees(m, "8.75"); sees(m, "2 of 2 tracks rated · 1 interlude"); step(m, "complete-with-interlude")
+        sees(m, "Complete"); sees(m, "8.75"); sees(m, "2 of 2 tracks rated, 1 interlude"); step(m, "complete-with-interlude")
         m.goto(f"{APP}/ranking"); sees(m, "8.75"); gone(m, "Nothing ranked yet"); step(m, "ranking")
 
         # ---- duplicates
@@ -252,7 +256,7 @@ def main():
         # ---- a second copy, identified by a pasted Discogs link
         m.goto(f"{APP}/collection"); m.get_by_role("link", name=re.compile("^The Dark Side of the Moon by Pink Floyd")).first.click()
         btn(m, "I have another pressing").click(); expect(btn(m, "Add second copy")).to_be_disabled()
-        btn(m, "Find my pressing on Discogs").click(); sees(m, "entered by hand", 15000)
+        btn(m, "Find my pressing on Discogs").click(); sees(m, "Discogs has no match", 15000)
         m.get_by_label("Or paste a Discogs link").fill("not a link"); btn(m, "Use this link").click(); sees(m, "does not look like a Discogs link")
         m.get_by_label("Or paste a Discogs link").fill("https://www.discogs.com/release/9003-Some-Album"); btn(m, "Use this link").click()
         sees(m, "Reprise Records, 517787-1, 2011, US", 15000); btn(m, "Add second copy").click(); sees(m, "Second copy added")

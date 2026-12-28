@@ -28,13 +28,13 @@ function Column({ name, ranking, other, otherName, userParam }: { name: string; 
             accessibilityLabel={`${name} number ${item.rank}: ${item.title}, ${formatAlbumRating(item.rating)}${theirs ? `. Number ${theirs} for ${otherName}` : ''}`}
             onPress={() => router.push(userParam ? `/album/${item.albumId}?user=${userParam}` : `/album/${item.albumId}`)}
             style={{ flexDirection: 'row', gap: 8, alignItems: 'center', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-            <Text style={{ color: colors.accent, fontFamily: font.display, width: 22, textAlign: 'right', fontSize: 14 }}>{item.rank}</Text>
+            <Text style={{ color: colors.textMuted, fontFamily: font.display, width: 22, textAlign: 'right', fontSize: 14 }}>{item.rank}</Text>
             <Cover uri={item.coverUrl} title={item.title} size={38} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text numberOfLines={1} style={{ color: colors.text, fontSize: 13, fontFamily: font.bold }}>{item.title}</Text>
               <Text numberOfLines={1} style={{ color: theirs ? colors.success : colors.textFaint, fontFamily: font.regular, fontSize: 11 }}>
                 {formatAlbumRating(item.rating)}
-                {theirs ? ` · #${theirs} for ${otherName === 'Me' ? 'me' : otherName}` : ''}
+                {theirs ? `, #${theirs} for ${otherName === 'Me' ? 'me' : otherName}` : ''}
               </Text>
             </View>
           </Pressable>

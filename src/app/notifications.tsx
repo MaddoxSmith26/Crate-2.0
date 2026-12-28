@@ -14,12 +14,12 @@ export default function Notifications() {
   const { error, run } = useAction();
   const { data, error: loadError, loading, reload } = useLoad(() => listNotifications(userId), [userId]);
 
-  if (loading) return <Screen><Loading /></Screen>;
+  if (loading) return <Screen narrow><Loading /></Screen>;
   const items = data ?? [];
   const unread = items.filter((n) => !n.read_at).length;
 
   return (
-    <Screen>
+    <Screen narrow>
       <PageHeader
         title="Notifications"
         subtitle={unread > 0 ? `${unread} unread` : 'All caught up'}

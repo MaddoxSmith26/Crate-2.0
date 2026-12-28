@@ -31,11 +31,11 @@ export default function AddManual() {
   };
 
   return (
-    <Screen>
+    <Screen narrow>
       <PageHeader title="Enter it manually" subtitle="For albums search cannot find. Manual albums have no cover art." />
       {draft ? (
         <View>
-          <Button label="‹ Edit details" kind="ghost" small onPress={() => setDraft(null)} style={{ alignSelf: 'flex-start' }} />
+          <Button label="Edit details" small onPress={() => setDraft(null)} style={{ alignSelf: 'flex-start' }} />
           <SaveAlbumPanel draft={draft} target={target} />
         </View>
       ) : (

@@ -30,10 +30,10 @@ function NowPlayingCard({ listen, tracks, onStop, busy }: { listen: ListenRow; t
   const current = estimate.state === 'playing' ? tracks[estimate.index] : undefined;
 
   return (
-    <Card style={{ borderColor: colors.accent }}>
-      <Text style={[s.label, { color: colors.accent, marginBottom: spacing.sm }]}>Now playing</Text>
+    <Card>
+      <Text style={[s.sectionText, { marginBottom: spacing.md }]}>Now playing</Text>
       <View style={{ flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap' }}>
-        <Cover uri={listen.cover_url} title={listen.title} artist={listen.artist} size={120} />
+        <Cover uri={listen.cover_url} title={listen.title} artist={listen.artist} size={160} />
         <View style={{ flex: 1, minWidth: 200 }}>
           <Text style={s.heading}>{listen.title}</Text>
           <Text style={s.muted}>{listen.artist}</Text>
@@ -42,7 +42,7 @@ function NowPlayingCard({ listen, tracks, onStop, busy }: { listen: ListenRow; t
               <Text style={s.faint}>Probably playing</Text>
               <Text style={{ color: colors.text, fontSize: 20, fontFamily: font.display }}>{current.title}</Text>
               <Text style={s.muted}>
-                Track {estimate.index + 1} of {tracks.length} · {formatDuration(estimate.positionMs)} / {formatDuration(estimate.lengthMs)}
+                Track {estimate.index + 1} of {tracks.length}, {formatDuration(estimate.positionMs)} / {formatDuration(estimate.lengthMs)}
               </Text>
               <View style={{ height: 4, backgroundColor: colors.border, borderRadius: 2, marginTop: 8 }}>
                 <View style={{ height: 4, width: `${Math.min(100, (estimate.positionMs / estimate.lengthMs) * 100)}%`, backgroundColor: colors.accent, borderRadius: 2 }} />
@@ -85,7 +85,7 @@ export default function Play() {
     return { listens, shelf, scores, playing, tracks };
   }, [userId]);
 
-  if (loading) return <Screen><Loading /></Screen>;
+  if (loading) return <Screen narrow><Loading /></Screen>;
   const listens = data?.listens ?? [];
   const playing = data?.playing ?? null;
 
@@ -109,7 +109,7 @@ export default function Play() {
   const play = (albumId: string) => run(async () => { await startListening(albumId); await reload(); });
 
   return (
-    <Screen>
+    <Screen narrow>
       <ErrorNote message={error ?? loadError} />
       {playing ? (
         <NowPlayingCard listen={playing} tracks={data?.tracks ?? []} busy={busy} onStop={() => run(async () => { await stopListening(playing.listen_id); await reload(); })} />
@@ -144,7 +144,7 @@ export default function Play() {
             title={record.title}
             artist={record.artist}
             coverUrl={covers.get(record.albumId) ?? null}
-            detail={record.borrowed ? `Borrowed · ${reason}` : reason}
+            detail={record.borrowed ? `Borrowed. ${reason}` : reason}
             right={<Button label="Play" small kind="primary" busy={busy} onPress={() => play(record.albumId)} />}
           />
         ))

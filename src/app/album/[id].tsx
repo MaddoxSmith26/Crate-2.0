@@ -4,13 +4,13 @@
  */
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 
 import { Cover } from '@/components/Cover';
 import { ScoreSticker } from '@/components/ScoreSticker';
 import { PressingPicker } from '@/components/PressingPicker';
 import { RatingPicker } from '@/components/RatingPicker';
-import { Button, Card, Empty, ErrorNote, Field, Loading, PageHeader, Pill, Screen, SectionTitle, styles as s } from '@/components/ui';
+import { BackLink, Button, Card, Empty, ErrorNote, Field, Loading, PageHeader, Pill, Screen, SectionTitle, styles as s, type PressState } from '@/components/ui';
 import type { Pressing } from '@/domain/discogs';
 import { parseDateInput, todayInput } from '@/domain/manualEntry';
 import { formatDuration, totalLengthMs } from '@/domain/nowPlaying';
@@ -21,7 +21,7 @@ import {
 } from '@/lib/api';
 import { useUserId } from '@/lib/auth';
 import { useAction, useLoad } from '@/lib/useLoad';
-import { colors, font, radius, spacing } from '@/theme/tokens';
+import { colors, font, radius, spacing, wideFrom } from '@/theme/tokens';
 
 const STATUS_LABEL = { not_started: 'Not rated yet', in_progress: 'In progress', complete: 'Complete' } as const;
 
@@ -29,6 +29,7 @@ export default function AlbumPage() {
   const { id, user } = useLocalSearchParams<{ id: string; user?: string }>();
   const me = useUserId();
   const router = useRouter();
+  const wide = useWindowDimensions().width >= wideFrom;
   // ?user=<id> shows a family member's ratings, read-only.
   const viewing = user && user !== me ? user : me;
   const readOnlyView = viewing !== me;
@@ -100,32 +101,34 @@ export default function AlbumPage() {
 
   return (
     <Screen>
-      <PageHeader title={album.title} subtitle={readOnlyView ? `${viewedName}'s ratings` : undefined} />
+      <BackLink />
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg }}>
-        <View style={{ width: '100%', maxWidth: 300 }}>
+      <View style={{ flexDirection: wide ? 'row' : 'column', gap: wide ? spacing.xl : spacing.lg }}>
+        <View style={{ width: wide ? 340 : '100%', maxWidth: 420 }}>
           <Cover uri={album.cover_url} title={album.title} artist={album.artist} size="100%" dimmed={myCopies.length > 0 && !haveItNow} />
         </View>
-        <View style={{ flex: 1, minWidth: 240 }}>
-          <Text style={[s.body, { fontFamily: font.regular, fontSize: 18, color: colors.text }]}>{album.artist}</Text>
+        <View style={{ flex: wide ? 1 : undefined, justifyContent: 'center' }}>
+          <Text accessibilityRole="header" style={{ fontFamily: font.display, fontSize: wide ? 48 : 36, lineHeight: wide ? 52 : 40, color: colors.text }}>{album.title}</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: 18, lineHeight: 26, color: colors.text, marginTop: 4 }}>{album.artist}</Text>
           <Text style={s.muted}>
-            {album.year ?? 'Year unknown'} · {tracks.length} tracks{total ? ` · ${formatDuration(total)}` : ''}
+            {[album.year ?? 'Year unknown', `${tracks.length} tracks`, total ? formatDuration(total) : null].filter(Boolean).join(', ')}
           </Text>
 
-          <View style={[s.row, { marginTop: spacing.md, gap: spacing.md }]}>
-            <ScoreSticker rating={progress.rating} complete={progress.status === 'complete'} size={92} />
+          {readOnlyView ? <Text style={[s.body, { marginTop: spacing.md, fontFamily: font.semibold }]}>{viewedName}'s ratings</Text> : null}
+          <View style={[s.row, { marginTop: spacing.lg, gap: spacing.md }]}>
+            <ScoreSticker rating={progress.rating} complete={progress.status === 'complete'} size={84} />
             <View>
               <Pill label={STATUS_LABEL[progress.status]} tone={progress.status === 'complete' ? 'success' : progress.status === 'in_progress' ? 'accent' : 'muted'} />
-              <Text style={[s.faint, { marginTop: 4 }]}>
+              <Text style={s.muted}>
                 {progress.ratedTracks} of {progress.countableTracks} tracks rated
-                {progress.interludeTracks > 0 ? ` · ${progress.interludeTracks} interlude${progress.interludeTracks === 1 ? '' : 's'}` : ''}
+                {progress.interludeTracks > 0 ? `, ${progress.interludeTracks} interlude${progress.interludeTracks === 1 ? '' : 's'}` : ''}
               </Text>
               {progress.status === 'in_progress' ? <Text style={s.faint}>Joins the ranking once every track is rated.</Text> : null}
             </View>
           </View>
 
           {!readOnlyView ? (
-            <View style={[s.wrap, { marginTop: spacing.md }]}>
+            <View style={[s.wrap, { marginTop: spacing.lg }]}>
               {haveItNow ? (
                 <Button label="Play now" kind="primary" busy={busy} onPress={() => run(async () => { await startListening(id); router.push('/play'); })} />
               ) : null}
@@ -135,7 +138,7 @@ export default function AlbumPage() {
               ) : null}
             </View>
           ) : null}
-          <Text style={[s.faint, { marginTop: spacing.sm }]}>
+          <Text style={[s.muted, { marginTop: 12 }]}>
             {myListens === 0 ? 'You have not logged a listen yet.' : `You have listened ${myListens} time${myListens === 1 ? '' : 's'}.`}
             {onWishlist ? ' On your wishlist.' : ''}
           </Text>
@@ -161,6 +164,7 @@ export default function AlbumPage() {
         </View>
       </View>
 
+      <View style={{ width: '100%', maxWidth: 760 }}>
       <SectionTitle>{readOnlyView ? `${viewedName}'s track ratings` : 'Tracks and my ratings'}</SectionTitle>
       {!canRate && !readOnlyView ? (
         <Text style={[s.muted, { marginBottom: spacing.sm }]}>
@@ -173,34 +177,27 @@ export default function AlbumPage() {
         const interlude = mark?.isInterlude ?? false;
         const open = openTrack === track.id;
         return (
-          <View key={track.id} style={{ borderBottomWidth: 1, borderBottomColor: colors.border }}>
+          <View key={track.id} style={{ borderBottomWidth: 1, borderBottomColor: colors.border, marginHorizontal: -12 }}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Track ${index + 1}, ${track.title}, ${interlude ? 'interlude' : mark?.rating != null ? `rated ${formatTrackRating(mark.rating)}` : 'not rated'}`}
               accessibilityState={{ expanded: open }}
               onPress={() => setOpenTrack(open ? null : track.id)}
-              style={[s.rowBetween, { paddingVertical: 12, opacity: interlude ? 0.45 : 1 }]}>
+              style={({ hovered }: PressState) => [s.rowBetween, { minHeight: 52, paddingHorizontal: 12, gap: 12, borderRadius: radius.md, backgroundColor: hovered && !open ? colors.surface : 'transparent', opacity: interlude ? 0.5 : 1 }]}>
               <Text style={{ color: colors.textFaint, width: 26, fontSize: 14, fontFamily: font.regular }}>{index + 1}</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={[s.body, { fontFamily: font.semibold }]}>{track.title}</Text>
-                <Text style={s.faint}>
-                  {formatDuration(track.length_ms)}
-                  {interlude ? ' · Interlude, not counted' : ''}
-                </Text>
-              </View>
+              <Text style={[s.body, { flex: 1, paddingVertical: 14 }]}>{track.title}</Text>
+              <Text style={[s.faint, { width: 44, textAlign: 'right' }]}>{formatDuration(track.length_ms)}</Text>
               {interlude ? (
-                <Text style={s.faint}>Interlude</Text>
+                <Text style={[s.faint, { width: 64, textAlign: 'right' }]}>Interlude</Text>
               ) : mark?.rating != null ? (
-                <View style={{ minWidth: 52, paddingVertical: 4, borderRadius: radius.sm, backgroundColor: colors.surfaceRaised, alignItems: 'center' }}>
-                  <Text style={{ color: colors.accent, fontSize: 16, fontFamily: font.display }}>{formatTrackRating(mark.rating)}</Text>
-                </View>
+                <Text style={{ width: 64, textAlign: 'right', color: colors.text, fontSize: 20, fontFamily: font.display }}>{formatTrackRating(mark.rating)}</Text>
               ) : (
-                <Text style={{ color: canRate ? colors.accent : colors.textFaint, fontSize: 13, fontFamily: font.bold }}>{canRate ? 'Rate' : '-'}</Text>
+                <Text style={{ width: 64, textAlign: 'right', color: canRate ? colors.textMuted : colors.textFaint, fontSize: 14, fontFamily: font.semibold }}>{canRate ? 'Rate' : '-'}</Text>
               )}
             </Pressable>
 
             {open ? (
-              <View style={{ paddingBottom: spacing.md, paddingLeft: 26, gap: spacing.sm }}>
+              <View style={{ paddingTop: 4, paddingBottom: spacing.lg, paddingHorizontal: 12, gap: 12 }}>
                 {canRate ? (
                   <>
                     {!interlude ? <RatingPicker value={mark?.rating ?? null} onChange={(rating) => setRating(track.id, rating)} disabled={busy} /> : null}
@@ -210,12 +207,14 @@ export default function AlbumPage() {
                         small
                         onPress={() => setInterlude(track.id, !interlude)}
                       />
+                      <Button label="Song details" small kind="ghost" onPress={() => router.push(`/track/${track.id}`)} />
                       {mark && !interlude && mark.rating !== null ? <Button label="Clear rating" small kind="ghost" onPress={() => act(() => clearMark(me, track.id))} /> : null}
                     </View>
-                    {!interlude ? null : <Text style={s.faint}>An interlude has no rating and does not count toward your album score. This is only for you.</Text>}
+                    {!interlude ? null : <Text style={s.muted}>An interlude has no rating and does not count toward your album score. This is only for you.</Text>}
                   </>
-                ) : null}
-                <Button label="Song details" small kind="ghost" onPress={() => router.push(`/track/${track.id}`)} style={{ alignSelf: 'flex-start' }} />
+                ) : (
+                  <Button label="Song details" small onPress={() => router.push(`/track/${track.id}`)} style={{ alignSelf: 'flex-start' }} />
+                )}
               </View>
             ) : null}
           </View>
@@ -245,7 +244,7 @@ export default function AlbumPage() {
                 <View style={{ flex: 1 }}>
                   <Text style={[s.body, copy.lent_to ? { color: colors.textMuted } : null]}>{copy.pressing_note || 'My copy'}</Text>
                   {copy.format_details ? <Text style={s.muted}>{copy.format_details}</Text> : null}
-                  <Text style={copy.lent_to ? { color: colors.accent, fontSize: 13, fontFamily: font.regular } : s.faint}>
+                  <Text style={copy.lent_to ? { color: colors.text, fontSize: 13, lineHeight: 18, fontFamily: font.regular } : s.faint}>
                     {copy.lent_to ? `Lent to ${copy.lent_to_name}` : `Added ${new Date(copy.added_at).toLocaleDateString()}`}
                   </Text>
                 </View>
@@ -305,7 +304,7 @@ export default function AlbumPage() {
                   <View key={copy.copy_id} style={s.listRow}>
                     <View style={{ flex: 1 }}>
                       <Text style={s.body}>{copy.owner_name}'s copy{copy.pressing_note ? `, ${copy.pressing_note}` : ''}</Text>
-                      {copy.lent_to ? <Text style={{ color: colors.accent, fontSize: 13, fontFamily: font.regular }}>With {copy.lent_to === me ? 'you' : copy.lent_to_name}</Text> : null}
+                      {copy.lent_to ? <Text style={{ color: colors.text, fontSize: 13, lineHeight: 18, fontFamily: font.regular }}>With {copy.lent_to === me ? 'you' : copy.lent_to_name}</Text> : null}
                     </View>
                     {copy.lent_to ? null : asked ? (
                       <Pill label="Asked, waiting" tone="accent" />
@@ -334,12 +333,13 @@ export default function AlbumPage() {
                 style={s.listRow}>
                 <Text style={[s.body, { flex: 1 }]}>{name}</Text>
                 {score.status === 'in_progress' ? <Text style={s.faint}>In progress</Text> : null}
-                <Text style={{ color: score.status === 'complete' ? colors.accent : colors.textMuted, fontSize: 17, fontFamily: font.display }}>{formatAlbumRating(score.rating)}</Text>
+                <Text style={{ color: score.status === 'complete' ? colors.text : colors.textMuted, fontSize: 20, fontFamily: font.display }}>{formatAlbumRating(score.rating)}</Text>
               </Pressable>
             );
           })}
         </>
       ) : null}
+      </View>
     </Screen>
   );
 }

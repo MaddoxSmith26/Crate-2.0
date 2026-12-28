@@ -1,29 +1,31 @@
 /**
  * Design tokens.
  *
- * Crate borrows from the record shop itself: a deep bottle-green bin for the
- * background so covers carry the colour, paper-coloured divider cards and
- * text like an inner sleeve, and price-sticker yellow for anything you can
- * press. Scores sit on round stickers, the way prices do on a sleeve.
+ * The app itself stays quiet so the album covers are the only loud thing on
+ * screen: neutral graphite surfaces, off-white text, faint hairlines. One
+ * accent, price-sticker yellow, is kept for the main action on a screen and
+ * for finished album scores. Selected things turn off-white, not yellow.
  */
 export const colors = {
-  background: '#17211D', // the bin
-  surface: '#1F2C26',
-  surfaceRaised: '#2A3931',
-  border: '#394A41',
-  text: '#EFE8D8', // inner-sleeve paper
-  textMuted: '#A9B4AA',
-  textFaint: '#7A8A82',
-  accent: '#F4C430', // price sticker
+  background: '#141615',
+  surface: '#1C1F1E',
+  surfaceRaised: '#282C2A',
+  surfaceHover: '#313634',
+  border: 'rgba(241, 238, 230, 0.10)',
+  borderStrong: 'rgba(241, 238, 230, 0.22)',
+  text: '#F1EEE6',
+  textMuted: '#ABAEA8',
+  textFaint: '#858983',
+  accent: '#F4C430',
   accentText: '#1B1A10',
-  paper: '#EFE8D8',
-  paperText: '#1B211E',
-  danger: '#F0705C',
+  paper: '#F1EEE6',
+  paperText: '#171918',
+  danger: '#F0806E',
   success: '#93CC8A',
 } as const;
 
-export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 40 } as const;
-export const radius = { sm: 3, md: 6, lg: 12, pill: 999 } as const;
+export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 40, xxl: 64 } as const;
+export const radius = { sm: 4, md: 8, lg: 12, pill: 999 } as const;
 
 /**
  * Typefaces, loaded in src/app/_layout.tsx. Each weight is its own family,
@@ -48,4 +50,7 @@ export const type = {
 } as const;
 
 /** Content never grows wider than this, so grids stay readable on desktop. */
-export const maxContentWidth = 1040;
+export const maxContentWidth = 1160;
+
+/** From this width up, navigation sits in the header instead of along the bottom. */
+export const wideFrom = 760;

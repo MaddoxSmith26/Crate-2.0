@@ -46,10 +46,10 @@ export default function TrackPage() {
     return pickSongArticle(parseWikipediaSearch(await response.json()), album.artist, track.title);
   }, [track?.id, album?.id]);
 
-  if (base.loading) return <Screen><Loading /></Screen>;
+  if (base.loading) return <Screen narrow><Loading /></Screen>;
   if (!track || !album) {
     return (
-      <Screen>
+      <Screen narrow>
         <PageHeader title="Song" />
         <Empty title="Song not found" />
       </Screen>
@@ -60,8 +60,8 @@ export default function TrackPage() {
   const hasCredits = c && (c.writers.length || c.producers.length || c.players.length || c.engineers.length);
 
   return (
-    <Screen>
-      <PageHeader title={track.title} subtitle={`${album.artist} · ${album.title} · ${formatDuration(track.length_ms)}`} />
+    <Screen narrow>
+      <PageHeader title={track.title} subtitle={`${album.artist}, ${album.title}, ${formatDuration(track.length_ms)}`} />
 
       <SectionTitle>What it is about</SectionTitle>
       {background.loading ? (

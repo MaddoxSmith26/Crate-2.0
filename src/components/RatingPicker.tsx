@@ -1,14 +1,32 @@
 /**
- * Picks a rating from 1.0 to 10.0 in steps of 0.1 with two rows of buttons:
- * the whole number, then the decimal. Works the same with mouse, touch and
- * keyboard, and needs no slider precision.
+ * Picks a rating from 1.0 to 10.0 in steps of 0.1 with two rows of equal
+ * cells: the whole number, then the decimal. Works the same with mouse,
+ * touch and keyboard, and needs no slider precision.
  */
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { MAX_RATING, toTenths } from '@/domain/ratings';
-import { spacing } from '@/theme/tokens';
+import { colors, font, radius } from '@/theme/tokens';
 
-import { Chip, styles as s } from './ui';
+import type { PressState } from './ui';
+
+function Cell({ label, selected, disabled, onPress }: { label: string; selected: boolean; disabled?: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ hovered }: PressState) => ({
+        flex: 1, height: 44, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center',
+        backgroundColor: selected ? colors.paper : hovered && !disabled ? colors.surfaceHover : colors.surfaceRaised,
+        opacity: disabled && !selected ? 0.4 : 1,
+      })}>
+      <Text style={{ fontFamily: font.semibold, fontSize: 15, color: selected ? colors.paperText : colors.text }}>{label}</Text>
+    </Pressable>
+  );
+}
 
 export function RatingPicker({ value, onChange, disabled }: { value: number | null; onChange: (rating: number) => void; disabled?: boolean }) {
   const tenths = value === null ? null : toTenths(value);
@@ -16,10 +34,10 @@ export function RatingPicker({ value, onChange, disabled }: { value: number | nu
   const decimal = tenths === null ? null : tenths % 10;
 
   return (
-    <View style={{ gap: spacing.sm }}>
-      <View style={[s.wrap, { gap: 6 }]}>
+    <View style={{ gap: 4, maxWidth: 560 }}>
+      <View style={{ flexDirection: 'row', gap: 4 }}>
         {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-          <Chip
+          <Cell
             key={n}
             label={String(n)}
             selected={whole === n}
@@ -29,10 +47,9 @@ export function RatingPicker({ value, onChange, disabled }: { value: number | nu
           />
         ))}
       </View>
-      <View style={[s.row, { gap: 6, flexWrap: 'wrap' }]}>
-        <Text style={s.faint}>and</Text>
+      <View style={{ flexDirection: 'row', gap: 4 }}>
         {Array.from({ length: 10 }, (_, i) => i).map((d) => (
-          <Chip
+          <Cell
             key={d}
             label={`.${d}`}
             selected={whole !== null && decimal === d}

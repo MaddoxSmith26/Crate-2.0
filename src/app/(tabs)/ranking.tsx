@@ -16,16 +16,16 @@ export default function Ranking() {
   const router = useRouter();
   const { data, error, loading } = useLoad(async () => ({ scores: await listScores(userId), profiles: await listProfiles() }), [userId]);
 
-  if (loading) return <Screen><Loading /></Screen>;
+  if (loading) return <Screen narrow><Loading /></Screen>;
   const scores = data?.scores ?? [];
   const ranking = rankScores(scores);
   const inProgress = scores.filter((sc) => sc.status === 'in_progress').sort((a, b) => a.title.localeCompare(b.title));
   const others = (data?.profiles ?? []).filter((p) => p.id !== userId);
 
   return (
-    <Screen>
+    <Screen narrow>
       <Text style={s.title}>My ranking</Text>
-      <Text style={[s.muted, { marginBottom: spacing.sm }]}>Albums I have fully rated, best first. It is mine alone: nobody else's ratings change it.</Text>
+      <Text style={[s.muted, { marginTop: 4, marginBottom: spacing.md }]}>Albums I have fully rated, best first</Text>
       <ErrorNote message={error} />
 
       {others.length > 0 ? (

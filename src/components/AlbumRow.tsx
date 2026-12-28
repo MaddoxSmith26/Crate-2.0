@@ -26,13 +26,13 @@ export function AlbumRow({
         accessibilityRole="link"
         accessibilityLabel={`${title} by ${artist}`}
         onPress={() => router.push(href ?? `/album/${albumId}`)}
-        style={[s.row, { flex: 1, gap: 12 }]}>
+        style={[s.row, { flex: 1, minWidth: 0, gap: 14 }]}>
         {leading !== undefined ? (
-          <Text style={{ color: colors.accent, fontSize: 18, fontFamily: font.display, width: 34, textAlign: 'right' }}>{leading}</Text>
+          <Text style={{ color: colors.textMuted, fontSize: 20, fontFamily: font.display, width: 28, textAlign: 'right' }}>{leading}</Text>
         ) : null}
-        <Cover uri={coverUrl} title={title} size={52} />
+        <Cover uri={coverUrl} title={title} size={56} />
         <View style={{ flex: 1 }}>
-          <Text numberOfLines={1} style={{ color: colors.text, fontSize: 15, fontFamily: font.bold }}>{title}</Text>
+          <Text numberOfLines={1} style={{ color: colors.text, fontSize: 15, lineHeight: 20, fontFamily: font.semibold }}>{title}</Text>
           <Text numberOfLines={1} style={s.muted}>{artist}</Text>
           {detail ? <Text numberOfLines={1} style={s.faint}>{detail}</Text> : null}
         </View>

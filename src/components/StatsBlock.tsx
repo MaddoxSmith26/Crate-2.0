@@ -28,7 +28,7 @@ function TopList({ title, items }: { title: string; items: Tally[] }) {
       {items.map((item, index) => (
         <View key={item.key} style={[s.rowBetween, { paddingVertical: 4 }]}>
           <Text numberOfLines={1} style={[s.body, { flex: 1 }]}>
-            <Text style={{ color: colors.accent, fontFamily: font.display }}>{index + 1}  </Text>
+            <Text style={{ color: colors.textFaint }}>{index + 1}  </Text>
             {item.label}
             {item.sublabel ? <Text style={{ color: colors.textFaint }}>  {item.sublabel}</Text> : null}
           </Text>
@@ -70,7 +70,7 @@ export function StatsBlock({ listens, whose = 'My' }: { listens: ListenRow[]; wh
           <Text style={s.label}>Most-listened record</Text>
           <Text style={[s.heading, { marginTop: 4 }]}>{all.topAlbum?.label}</Text>
           <Text style={s.muted}>
-            {all.topAlbum?.sublabel} · {plural(all.topAlbum?.count ?? 0)}
+            {all.topAlbum?.sublabel}, {plural(all.topAlbum?.count ?? 0)}
           </Text>
         </Card>
         <Card style={{ flex: 1, minWidth: 220 }}>
@@ -98,7 +98,7 @@ export function StatsBlock({ listens, whose = 'My' }: { listens: ListenRow[]; wh
             const max = Math.max(...recap.byMonth, 1);
             return (
               <View key={month} style={{ flex: 1, alignItems: 'center' }}>
-                <View style={{ width: '100%', height: Math.max(2, (count / max) * 52), backgroundColor: count > 0 ? colors.accent : colors.border, borderRadius: 2 }} />
+                <View style={{ width: '100%', height: Math.max(2, (count / max) * 52), backgroundColor: count > 0 ? colors.textMuted : colors.border, borderRadius: 2 }} />
                 <Text style={{ color: colors.textFaint, fontSize: 10, marginTop: 3, fontFamily: font.regular }}>{MONTHS[month]!.slice(0, 1)}</Text>
               </View>
             );
